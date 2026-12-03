@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { t } from '@/i18n'
+import { t, tf } from '@/i18n'
 import { useVoice } from '@/composables/useVoice'
 import { useModalA11y } from '@/composables/useModalA11y'
+import { useToast } from '@/composables/useToast'
 import { appState } from '@/store'
+import type { Voice } from '@/types'
 
 const {
   pickerVisible,
@@ -13,12 +15,17 @@ const {
   playingId,
   activeGroup,
   filteredVoices,
+  targetLangLabel,
+  activeGroupAllIncompatible,
+  isVoiceCompatible,
   closeVoicePicker,
   selectVoice,
   onVoiceSearch,
   previewVoice,
   confirmVoiceSelection,
 } = useVoice()
+
+const { showToast } = useToast()
 
 // 3.4：ESC + focus trap + 焦点还原
 const { containerRef } = useModalA11y(pickerVisible, closeVoicePicker)
@@ -27,6 +34,15 @@ const selectedVoiceName = computed(() => {
   const v = appState.voiceIndex[selectedId.value as string]
   return v ? `${v.name}（${v.region}）` : (selectedId.value || '—')
 })
+
+// 不兼容的音色不落选：提前拦下，而不是选完提交后由后端 422 打回
+function pickVoice(v: Voice) {
+  if (!isVoiceCompatible(v)) {
+    showToast(tf('voiceIncompatibleHint', { lang: targetLangLabel.value }), 3200)
+    return
+  }
+  selectVoice(v.id)
+}
 </script>
 
 <template>
@@ -57,16 +73,20 @@ const selectedVoiceName = computed(() => {
           {{ g.label }}<span class="vp-count">{{ g.count }}</span>
         </div>
       </div>
+      <p v-if="activeGroupAllIncompatible" class="vp-tip" data-track="voice_incompatible_group">
+        {{ tf('voiceIncompatibleGroup', { lang: targetLangLabel }) }}
+      </p>
       <div class="vp-grid">
         <div v-if="!filteredVoices.length" class="vp-empty">{{ t('voiceEmpty') }}</div>
         <div
           v-for="v in filteredVoices"
           :key="v.id"
           class="vp-card"
-          :class="{ selected: v.id === selectedId }"
+          :class="{ selected: v.id === selectedId, incompatible: !isVoiceCompatible(v) }"
+          :aria-disabled="!isVoiceCompatible(v)"
           data-track="select_voice"
-          :data-track-params="JSON.stringify({ voice_id: v.id })"
-          @click="selectVoice(v.id)"
+          :data-track-params="JSON.stringify({ voice_id: v.id, compatible: isVoiceCompatible(v) })"
+          @click="pickVoice(v)"
         >
           <div class="vp-card-top">
             <span class="vp-card-name">{{ v.name }}</span>
@@ -75,6 +95,7 @@ const selectedVoiceName = computed(() => {
           <div class="vp-tags">
             <span class="vp-tag" :class="'gender-' + v.gender">{{ v.gender === 'female' ? t('voiceGenderFemale') : t('voiceGenderMale') }}</span>
             <span v-for="(s, i) in (v.style_tags || []).slice(0, 3)" :key="i" class="vp-tag">{{ s }}</span>
+            <span v-if="!isVoiceCompatible(v)" class="vp-tag vp-tag-warn">{{ t('voiceIncompatible') }}</span>
           </div>
           <button
             class="vp-preview-btn"

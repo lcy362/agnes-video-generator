@@ -3,6 +3,7 @@ import { t } from '@/i18n'
 import { appState } from '@/store'
 import { useToast } from './useToast'
 import { useGa } from './useGa'
+import { useConfig } from './useConfig'
 import { useNavigation } from './useNavigation'
 import { queueFullWindowHint } from '@/utils/retryWindows'
 import * as api from '@/api'
@@ -41,6 +42,7 @@ export function useTaskSubmit() {
   const { showToast } = useToast()
   const { trackEvent } = useGa()
   const { goProgress } = useNavigation()
+  const { apiKeyStatus, configLoaded } = useConfig()
 
   async function runSubmit(opts: TaskSubmitOptions): Promise<any> {
     if (submitting.value) return null
@@ -54,6 +56,17 @@ export function useTaskSubmit() {
       form = opts.buildForm()
     } catch (e: any) {
       showToast(e?.message || t('failCreate'), 3500)
+      return null
+    }
+    // 表单校验通过后再看 Key：未配置时后端必然 400（GA 实测占提交失败的 45%），
+    // 这次请求不发出去，直接把设置抽屉拉开并说明原因。
+    if (configLoaded.value && apiKeyStatus.value === 'none') {
+      trackEvent('create_task_blocked', {
+        task_type: opts.eventTaskType || opts.taskType,
+        reason: 'no_api_key',
+      })
+      appState.settingsOpen = true
+      showToast(t('submitNeedApiKey'), 6000)
       return null
     }
     submitting.value = true

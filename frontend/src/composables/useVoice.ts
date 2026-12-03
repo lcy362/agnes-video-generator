@@ -39,6 +39,7 @@ async function initVoiceSelector() {
         appState.voiceIndex[v.id] = v
       }),
     )
+    ensureCompatibleDefaults()
   } catch (e) {
     console.error('load voices failed:', e)
     appState.voiceCatalog = { languages: [], compat_hint: {} }
@@ -99,6 +100,73 @@ const filteredVoices = computed(() => {
   }
   return voices
 })
+
+// ═══════════════════════════════════════════════════
+// 音色 × 语言兼容性（提交时 audio_lang = 当前界面语言）
+// ═══════════════════════════════════════════════════
+// 后端 core/audio/voices.py::LANG_COMPAT 经 /api/voices 的 compat_hint 下发，
+// 前端复用同一张表：不兼容的音色在选择器里直接禁用，避免"选完 → 提交 → 422"
+// 这一整轮摩擦（GA 实测该类报错占提交失败的 14%）。
+const MANUAL_TASKS = new Set<string>()
+
+/** 音色所属的项目语言码（fil → tl，与后端归一保持一致）。 */
+function voiceLang(v: Voice | null | undefined): string {
+  if (!v) return ''
+  if (v.lang) return v.lang
+  const prefix = (v.id || '').split('-')[0].toLowerCase()
+  return prefix === 'fil' ? 'tl' : prefix
+}
+
+/**
+ * 该音色能否朗读 target 语言（默认取当前界面语言）。
+ *
+ * 表里查不到的语言组按"只能读自己"处理，与后端 ``is_voice_compatible`` 一致。
+ */
+function isVoiceCompatible(
+  v: Voice | null | undefined,
+  target: string = currentLang.value,
+): boolean {
+  const vl = voiceLang(v)
+  if (!vl) return true
+  const supported = (appState.voiceCatalog?.compat_hint || {})[vl] || [vl]
+  return supported.includes(target)
+}
+
+/** 当前界面语言在音色目录里的显示名（提示文案用）。 */
+const targetLangLabel = computed(() => {
+  const code = currentLang.value
+  const group = appState.voiceCatalog?.languages.find((g) => g.code === code)
+  return group ? group.label : code
+})
+
+/** 当前分组内是否所有音色都不支持当前界面语言（用于顶部提示条）。 */
+const activeGroupAllIncompatible = computed(() => {
+  const list = activeGroup.value?.voices || []
+  return list.length > 0 && list.every((v) => !isVoiceCompatible(v))
+})
+
+/**
+ * 把「用户从未手动选过」的音色纠正为当前界面语言可用的默认音色。
+ *
+ * 默认值硬编码为 zh-CN-XiaoxiaoNeural，在 ru / ar / th / hi 等界面下不可用，
+ * 提交必然失败。用户显式选过的（MANUAL_TASKS）不覆盖。
+ */
+function ensureCompatibleDefaults() {
+  const groups = appState.voiceCatalog?.languages || []
+  const pool = groups.flatMap((g) => g.voices || [])
+  if (!pool.length) return
+  // 优先本语言组，其次任意兼容音色
+  const fallback =
+    pool.find((v) => voiceLang(v) === currentLang.value && isVoiceCompatible(v)) ||
+    pool.find((v) => isVoiceCompatible(v))
+  if (!fallback) return
+  for (const task of Object.keys(voiceSelections)) {
+    if (MANUAL_TASKS.has(task)) continue
+    const cur = appState.voiceIndex[voiceSelections[task]]
+    if (cur && isVoiceCompatible(cur)) continue
+    voiceSelections[task] = fallback.id
+  }
+}
 
 function selectVoice(id: string) {
   selectedId.value = id
@@ -166,13 +234,11 @@ async function confirmVoiceSelection() {
     return
   }
   const v = voiceIndex.value[selectedId.value]
-  const voiceLang = v ? v.lang : selectedId.value.split('-')[0].toLowerCase()
-  const compat = (appState.voiceCatalog && appState.voiceCatalog.compat_hint) || {}
-  const supported = compat[voiceLang] || []
-  if (voiceLang !== currentLang.value && !supported.includes(currentLang.value)) {
+  if (!isVoiceCompatible(v)) {
     const ok = await confirmAsync(t('voiceCompatWarning'), { action: 'confirm_voice_compat' })
     if (!ok) return
   }
+  MANUAL_TASKS.add(pickerTask.value)
   voiceSelections[pickerTask.value] = selectedId.value
   closeVoicePicker()
 }
@@ -191,6 +257,11 @@ export function useVoice() {
     filteredVoices,
     voiceName,
     voiceDescription,
+    voiceLang,
+    isVoiceCompatible,
+    targetLangLabel,
+    activeGroupAllIncompatible,
+    ensureCompatibleDefaults,
     initVoiceSelector,
     openVoicePicker,
     closeVoicePicker,

@@ -12,6 +12,8 @@ const { trackEvent } = useGa()
 
 // ── API Key ──
 const apiKeyStatus = ref<'none' | 'configured' | 'env'>('none')
+// Key 状态是否已从后端取过一次：未取到之前不能拿 'none' 去拦提交（会误伤首屏）
+const configLoaded = ref(false)
 // 多 Key（v5.0 优化）：当前 Key 数 + 采集来源 + 去重后的 Key 列表（掩码 + 来源 + 稳定 id，无明文）
 const keyCount = ref(0)
 const keySource = ref('')
@@ -49,6 +51,8 @@ async function loadKeyInfo() {
     }
   } catch (e) {
     console.error('load /api/config/keys failed:', e)
+  } finally {
+    configLoaded.value = true
   }
 }
 
@@ -590,6 +594,7 @@ async function addWorkspace(path: string, name: string) {
 export function useConfig() {
   return {
     apiKeyStatus,
+    configLoaded,
     keyCount,
     activeKeyCount,
     keySource,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, toRef, onMounted, watch } from 'vue'
 import { t } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
 import { useToast } from '@/composables/useToast'
@@ -83,7 +83,8 @@ function switchMainTab(tab: 'create' | 'list' | 'simple' | 'gallery') {
 }
 
 // ── 系统配置抽屉（原创建页顶部的 4 个配置面板，逻辑与挂载时机不变）──
-const settingsOpen = ref(false)
+// 放到全局状态：提交前发现未配置 Key 时 useTaskSubmit 要能直接拉起抽屉
+const settingsOpen = toRef(appState, 'settingsOpen')
 const { containerRef: settingsRef } = useModalA11y(settingsOpen, () => (settingsOpen.value = false))
 
 const isConfigLoaded = ref(false)

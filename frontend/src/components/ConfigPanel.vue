@@ -10,6 +10,9 @@ import { useToast } from '@/composables/useToast'
 import { useModalA11y } from '@/composables/useModalA11y'
 import { FREE_TOKENS_GUIDE_URL, GITHUB_REPO } from '@/utils/feedback'
 import { stripEmoji } from '@/utils/text'
+// 无 Key 时的三步引导缩略图（与官网 studio 引导同一套素材，避免两处口径漂移）
+import stepLoginImage from '@/assets/api-key/01-platform-login.png'
+import stepCreateImage from '@/assets/api-key/03-create-key.png'
 
 const { trackEvent, isGaOptedOut, setGaOptOut } = useGa()
 const { showToast } = useToast()
@@ -173,6 +176,30 @@ function toggleConfigPanel(section: string) {
 const apiKeyInput = ref('')
 // 是否已有 Key（env 或 config）：有 Key 时输入框变「添加 Key」追加语义
 const hasApiKey = computed(() => apiKeyStatus.value !== 'none')
+
+// ── 无 Key 时的引导（对齐官网 studio 的做法：把「去注册」做成主按钮）──
+const PLATFORM_URL = 'https://platform.agnes-ai.com'
+const KEY_GUIDE_URL = 'https://video.lichuanyang.top/guides/api-key'
+const apiKeySteps = computed(() => [
+  { img: stepLoginImage, title: t('apiKeyStep1'), alt: t('apiKeyStep1Alt') },
+  { img: stepCreateImage, title: t('apiKeyStep2'), alt: t('apiKeyStep2Alt') },
+])
+// 还没领到 Key 时用户真正要做的动作是「去注册」；输入框一有内容（已复制回来）
+// 主次立刻反转为「保存」，否则会出现「按钮灰着、用户不知道该点哪」的死角。
+const getKeyIsPrimary = computed(() => !hasApiKey.value && !apiKeyInput.value.trim())
+const platformCopied = ref(false)
+let platformCopyTimer: ReturnType<typeof setTimeout> | null = null
+async function copyPlatformUrl() {
+  try {
+    await navigator.clipboard.writeText(PLATFORM_URL)
+    platformCopied.value = true
+    trackEvent('copy_get_key_url', { from: 'config_panel' })
+    if (platformCopyTimer) clearTimeout(platformCopyTimer)
+    platformCopyTimer = setTimeout(() => (platformCopied.value = false), 2000)
+  } catch {
+    // 剪贴板不可用时文本可手动选中，不阻断流程
+  }
+}
 
 // 模型下拉展示：付费模型 → "名称（付费）"；beta 模型 → "名称（内测）"；其余 → 名称
 function modelDisplayLabel(m: string): string {
@@ -607,6 +634,48 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
           <!-- API Key -->
           <div>
             <p class="label">{{ t('apiKeyTitle') }}</p>
+
+            <!-- 无 Key 时的三步引导：把"注册很长"的直觉拆成看得见的动作 -->
+            <div v-if="!hasApiKey" class="mb-3 rounded border border-rule bg-paper-3/60 p-2.5" data-track="api_key_steps">
+              <div class="flex items-baseline justify-between gap-2">
+                <p class="text-[11.5px] font-semibold text-ink">{{ t('apiKeyStepsTitle') }}</p>
+                <p class="text-[10.5px] text-muted">{{ t('apiKeyStepsHint') }}</p>
+              </div>
+              <ol class="mt-2 grid grid-cols-2 gap-2">
+                <li v-for="(s, i) in apiKeySteps" :key="s.title" class="min-w-0">
+                  <img
+                    :src="s.img"
+                    :alt="s.alt"
+                    loading="lazy"
+                    class="h-16 w-full rounded border border-rule bg-paper object-cover object-top"
+                  />
+                  <p class="mt-1.5 flex items-start gap-1 text-[10.5px] leading-tight text-ink-2">
+                    <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[9.5px] font-semibold text-accent">{{ i + 1 }}</span>
+                    <span>{{ s.title }}</span>
+                  </p>
+                </li>
+              </ol>
+              <p class="mt-2 flex items-start gap-1 text-[10.5px] leading-tight text-ink-2">
+                <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[9.5px] font-semibold text-accent">3</span>
+                <span>{{ t('apiKeyStep3') }}</span>
+              </p>
+              <div class="mt-2 flex items-center gap-2 rounded border border-rule bg-paper px-2 py-1">
+                <code class="mono min-w-0 flex-1 truncate text-[10.5px] text-accent" :title="PLATFORM_URL">{{ PLATFORM_URL }}</code>
+                <button type="button" class="btn btn-quiet btn-xs shrink-0" data-track="copy_get_key_url" @click="copyPlatformUrl">
+                  {{ platformCopied ? t('apiKeyCopied') : t('apiKeyCopyLink') }}
+                </button>
+              </div>
+              <!-- 逐步操作指南在官网：无 Key 时用户第一眼就能看到入口，不用去底部找 -->
+              <a
+                :href="KEY_GUIDE_URL"
+                target="_blank"
+                rel="noopener"
+                class="mt-2 inline-flex items-center gap-1 text-[10.5px] text-accent hover:underline"
+                data-track="open_api_key_guide"
+                data-track-params='{"from":"no_key_steps"}'
+              >{{ stripEmoji(t('apiKeyGuideLink')) }} ↗</a>
+            </div>
+
             <textarea
               v-model="apiKeyInput"
               rows="2"
@@ -672,17 +741,32 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
               </div>
             </div>
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-              <a href="https://platform.agnes-ai.com" target="_blank" rel="noopener" class="text-accent transition-colors hover:text-ink">{{ stripEmoji(t('apiKeyGetLink')) }}</a>
-              <a href="https://video.lichuanyang.top/guides/api-key" target="_blank" rel="noopener" class="text-muted transition-colors hover:text-ink-2">{{ stripEmoji(t('apiKeyGuideLink')) }}</a>
+              <a :href="KEY_GUIDE_URL" target="_blank" rel="noopener" class="text-accent transition-colors hover:text-ink">{{ stripEmoji(t('apiKeyGuideLink')) }}</a>
               <a href="https://video.lichuanyang.top/demo" target="_blank" rel="noopener" class="text-muted transition-colors hover:text-ink-2">{{ stripEmoji(t('apiKeyDemoLink')) }}</a>
             </div>
           </div>
 
-          <div class="mt-5 flex items-center justify-end gap-2">
+          <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
             <span v-if="domainSaveStatus === 'ok'" class="me-auto text-[11.5px] text-success">{{ t('domainSaved') }}</span>
             <span v-if="domainSaveStatus === 'error'" class="me-auto text-[11.5px] text-danger">{{ domainErrorMsg }}</span>
             <button v-if="apiKeyStatus !== 'none'" class="btn btn-danger" data-track="clear_api_key" @click="clearApiKey">{{ t('clear') }}</button>
-            <button class="btn btn-primary" data-track="save_api_key" @click="onSaveAgnes">{{ apiKeyInput.trim() ? (hasApiKey ? t('addKey') : t('save')) : t('save') }}</button>
+            <!-- 没有 Key 时「去获取」是主按钮；一旦输入框有内容（Key 已复制回来）主次翻转 -->
+            <a
+              v-if="!hasApiKey"
+              :href="PLATFORM_URL"
+              target="_blank"
+              rel="noopener"
+              data-track="get_key_click"
+              data-track-params='{"from":"config_panel"}'
+              class="btn"
+              :class="getKeyIsPrimary ? 'btn-primary' : 'btn-quiet'"
+            >{{ stripEmoji(t('apiKeyGetLink')) }} ↗</a>
+            <button
+              class="btn"
+              :class="getKeyIsPrimary ? 'btn-quiet' : 'btn-primary'"
+              data-track="save_api_key"
+              @click="onSaveAgnes"
+            >{{ apiKeyInput.trim() ? (hasApiKey ? t('addKey') : t('save')) : t('save') }}</button>
           </div>
         </template>
 

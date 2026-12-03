@@ -42,6 +42,8 @@ export const appState = reactive({
   currentArtifactsTaskId: null as string | null,
   // 配置
   apiKeySource: '' as string, // 'env' | 'config' | ''
+  // 设置抽屉是否展开（提交前发现未配置 Key 时由 useTaskSubmit 直接拉起）
+  settingsOpen: false as boolean,
   // v6.1 问题反馈：应用版本（诊断信息用，来自 /api/config.app_version）
   appVersion: '' as string,
   workspaces: [] as Workspace[],

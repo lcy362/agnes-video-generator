@@ -914,6 +914,16 @@
   }
   .vp-card:hover { border-color: var(--color-rule-2); background: var(--color-paper-3); }
   .vp-card.selected { border-color: color-mix(in oklab, var(--color-accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-accent) 26%, transparent); }
+  /* 与当前界面语言不兼容：可见但点不动，试听仍可用 */
+  .vp-card.incompatible { opacity: 0.5; cursor: not-allowed; }
+  .vp-card.incompatible:hover { border-color: var(--color-rule); background: var(--color-paper); }
+  .vp-tag-warn { color: var(--color-danger); border-color: color-mix(in oklab, var(--color-danger) 35%, transparent); }
+  .vp-tip {
+    margin: 10px 18px 0; padding: 7px 10px; border-radius: var(--r-xs);
+    font-size: 11.5px; line-height: 1.5; color: var(--color-danger);
+    background: color-mix(in oklab, var(--color-danger) 8%, transparent);
+    border: 1px solid color-mix(in oklab, var(--color-danger) 28%, transparent);
+  }
   .vp-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .vp-card-name { font-size: 12.5px; font-weight: 600; color: var(--color-ink); }
   .vp-card-region { font-size: 10.5px; color: var(--color-muted); }
