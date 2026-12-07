@@ -840,9 +840,13 @@ async def test_text_provider(
             stored = p
             break
     if stored is not None:
+        stored_base_url = (stored.base_url or "").strip()
         if not base_url:
-            base_url = (stored.base_url or "").strip()
+            base_url = stored_base_url
         if not api_key:
+            # Stored key may only be sent to the stored base_url.
+            if base_url.rstrip("/") != stored_base_url.rstrip("/"):
+                return {"ok": False, "error": translate(_PROBE_FAILED_KEY)}
             api_key = (stored.api_key or "").strip()
         if not api or api not in _VALID_TEXT_APIS:
             api = stored.api or API_OPENAI
