@@ -56,6 +56,43 @@ def fetch_available_models(api_key: str) -> dict:
         {"text": [model_id, ...], "image": [...], "video": [...]}
         接口失败（网络/鉴权/非 200）时返回硬编码兜底列表。
     """
+    # v8.5：三类可能各自走不同供应商，逐类合并候选列表——
+    # 走 agnes 的类给 agnes 目录，走 infistar 的类给 Infistar 精选目录。
+    from core.config import MODEL_KINDS, uses_infistar
+
+    if any(uses_infistar(k) for k in MODEL_KINDS):
+        from core.config import INFISTAR_MODEL_PRESETS, get_infistar_settings
+
+        configured = get_infistar_settings().models or {}
+        agnes_grouped = None
+        grouped: dict = {}
+        for kind in MODEL_KINDS:
+            if uses_infistar(kind):
+                items = list(INFISTAR_MODEL_PRESETS.get(kind, []))
+                current = (configured.get(kind) or "").strip()
+                if current and current not in items:
+                    items.insert(0, current)
+                grouped[kind] = items
+            else:
+                if agnes_grouped is None:
+                    agnes_grouped = _fetch_agnes_models(api_key)
+                grouped[kind] = agnes_grouped.get(kind) or list(_FALLBACK[kind])
+        return grouped
+    return _fetch_agnes_models(api_key)
+
+
+def _fetch_agnes_models(api_key: str = "") -> dict:
+    """拉取并按类型分组 Agnes 模型（失败回退兜底列表）。
+
+    v8.5：显式使用 **agnes 那把 Key**——不能沿用调用方传入的 Key，否则
+    「只有图像/视频走 Infistar」时，文本目录会拿 Infistar 的 Key 去查，
+    返回的是 Infistar 的 200+ 模型全量列表。
+    """
+    from core.config import get_api_key_for
+
+    api_key = get_api_key_for("text") or api_key
+    if not api_key:
+        return dict(_FALLBACK)
     try:
         endpoint = f"{get_base_url_for_key(api_key)}/models?all=true"
         resp = requests.get(

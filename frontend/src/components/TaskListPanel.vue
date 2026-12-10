@@ -97,6 +97,13 @@ function onMainBtn(task: TaskListItem) {
           <div class="flex flex-wrap items-center gap-2">
             <span class="chip chip-accent">{{ t(typeLabelKey[task.task_type || ''] || '') || task.task_type }}</span>
             <p class="truncate text-[13px] font-medium text-ink">{{ task.creative_name || task.task_id }}</p>
+            <!-- v8.4：档位徽标（历史任务无该字段则不显示） -->
+            <span
+              v-if="task.lane"
+              class="chip shrink-0"
+              :class="task.lane === 'infistar' ? 'chip-warning' : ''"
+              :title="task.lane_model || ''"
+            >{{ task.lane === 'infistar' ? t('lanePaidName') : t('laneFreeName') }}</span>
             <!-- v6.0 模式徽标 -->
             <span v-if="task.awaiting_user" class="chip chip-warning">{{ t('awaitingUser') }}</span>
             <span v-else-if="task.current_mode === 'manual'" class="chip">{{ t('execManual') }}</span>

@@ -56,6 +56,13 @@ def strip_code_fence(text: str) -> str:
     return text.strip()
 
 
+def get_key_ring(kind: str = "text"):
+    """兼容层：按类型取 KeyRing（v8.5）；既有测试按本符号打桩。"""
+    from core.api.key_manager import get_kind_key_ring
+
+    return get_kind_key_ring(kind)
+
+
 class AgnesChatAPI:
     """Agnes LLM Chat API 封装（text + multimodal）。"""
 
@@ -76,8 +83,6 @@ class AgnesChatAPI:
             key: 显式指定 Key（供按 Key 绑定域名路由时与 URL 保持一致）。
                 省略时从 KeyRing 轮转取当前 Key。
         """
-        from core.api.key_manager import get_key_ring
-
         k = key or get_key_ring().next()
         h = dict(self._base_headers)
         h["Authorization"] = f"Bearer {k}"
@@ -138,6 +143,7 @@ class AgnesChatAPI:
             resp = request_with_key_rotation(
                 requests.post,
                 "/chat/completions",
+                kind="text",
                 max_retries=_MAX_RETRIES,
                 retry_base_delay=_RETRY_BASE_DELAY,
                 timeout_retry_limit=timeout_retry_limit,

@@ -57,6 +57,25 @@ export const appState = reactive({
   // v8.3：长任务模式全局默认（设置页那份；新任务创建时应用）
   longTaskSettings: { enabled: false, minutes: 60 } as { enabled: boolean; minutes: number },
   agnesDomain: 'com' as string,
+  // v8.4：模型档位（agnes = 免费档 / infistar = 付费档）
+  // v8.5：三类各自选供应商（text / image / video 独立）
+  // 注意命名：`providers` 已被 v7.6 外部素材工具占用，这里用 modelProviders
+  modelProviders: { text: 'agnes', image: 'agnes', video: 'agnes' } as Record<string, string>,
+  lane: {
+    active: 'agnes' as 'agnes' | 'infistar',
+    agnesConfigured: false,
+    infistar: {
+      configured: false,
+      base_url: 'https://infistar.ai/v1',
+      base_url_options: ['https://infistar.ai/v1', 'https://infistar.cc/v1'] as string[],
+      api_key: '',
+      models: { text: '', image: '', video: '' },
+      presets: { text: [] as string[], image: [] as string[], video: [] as string[] },
+    },
+  },
+  // 当前任务创建时的档位快照（进度页徽标用；历史任务为空 = 不标注）
+  currentTaskLane: '' as string,
+  currentTaskLaneModel: '' as string,
   models: { text: '', image: '', video: '', text_provider: '' },
   modelListCache: { text: [] as string[], image: [] as string[], video: [] as string[] },
   // v7.0 文本模型供应商（可插拔多供应商）：列表 / 当前所选 / 各供应商候选模型缓存

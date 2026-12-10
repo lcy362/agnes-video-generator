@@ -49,7 +49,7 @@ _VIDEO_SAFETY_FACTOR = 1.0
 
 def _key_count() -> int:
     try:
-        return len(get_key_ring())
+        return len(_lane_ring())
     except Exception:
         return 1
 
@@ -266,6 +266,24 @@ def reset_rate_limiter() -> None:
 # 429 换 Key + 指数退避统一封装
 # ═══════════════════════════════════════════════════
 
+def _lane_ring(kind: str = "text"):
+    """按类型返回 KeyRing（v8.5）。
+
+    - agnes 类：走本模块的 ``get_key_ring``（既有行为、可被测试打桩）；
+    - infistar 类：走 key_manager 的该类型 KeyRing，不读取 Agnes Key 池。
+
+    Args:
+        kind: ``text`` / ``image`` / ``video``。缺省 text（历史调用点都是文本）。
+    """
+    from core.config import uses_infistar
+
+    if uses_infistar(kind):
+        from core.api.key_manager import get_kind_key_ring
+
+        return get_kind_key_ring(kind)
+    return get_key_ring()
+
+
 def request_with_key_rotation(
     requester,
     endpoint: str,
@@ -275,6 +293,7 @@ def request_with_key_rotation(
     key_ring=None,
     timeout_retry_limit: int | None = None,
     busy_max_retries: int = 20,
+    kind: str = "text",
     **requester_kwargs,
 ):
     """429 换 Key 立即重试；忙轨 / 故障轨两轨退避（core.api.retry_policy）。
@@ -320,7 +339,8 @@ def request_with_key_rotation(
 
     from core.config import get_base_url_for_key
 
-    ring = key_ring or get_key_ring()
+    # v8.4：按当前档位取 KeyRing（付费档用自己的 Key，不参与 Agnes 多 Key 轮换）
+    ring = key_ring or _lane_ring(kind)
     base_headers = requester_kwargs.pop("headers", None) or {}
     retries = 0
     timeout_retries = 0

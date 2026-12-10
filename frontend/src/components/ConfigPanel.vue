@@ -36,6 +36,23 @@ const {
   detectKeyDomains,
   detectingKeys,
   clearApiKey,
+  // v8.4 档位（Agnes 免费档 / Infistar 付费档）
+  laneActive,
+  laneInfistarConfigured,
+  laneSwitching,
+  laneTestBusy,
+  laneTestResult,
+  laneBaseUrl,
+  laneApiKey,
+  laneModelText,
+  laneModelImage,
+  laneModelVideo,
+  loadLane,
+  switchLane,
+  setKindProvider,
+  resetAllToFree,
+  testLaneInfistar,
+  saveLaneInfistar,
   modelSyncStatus,
   modelSaveStatus,
   modelErrorMsg,
@@ -223,6 +240,8 @@ async function onSaveApiKey() {
 
 // 页面加载时刷新 Key 数量/来源展示
 loadKeyInfo()
+// v8.4：档位（免费/付费）状态与已保存配置
+loadLane()
 
 // 工作区
 const workspacePath = ref('')
@@ -308,6 +327,29 @@ function textModelsForProvider(provider: string): string[] {
 }
 // 第二级「模型」下拉：依据所选供应商过滤
 const textModelOptions = computed(() => textModelsForProvider(textProviderComposite.value))
+// v8.5：某类型当前供应商下的候选模型（agnes → 内置缓存；infistar → 精选目录）
+function kindModelOptions(kind: 'text' | 'image' | 'video'): string[] {
+  const provider = appState.modelProviders[kind] || 'agnes'
+  if (provider === 'infistar') {
+    // 首期精选：Infistar 目录有 200+ 个模型，全量罗列等于让用户没法选。
+    // 当前已选值即使不在精选里也要出现在列表首位，否则下拉会显示成空。
+    const presets = [...(appState.lane.infistar.presets[kind] || [])]
+    const current = (appState.models[kind] || '').trim()
+    if (current && !presets.includes(current)) presets.unshift(current)
+    return presets
+  }
+  if (kind === 'text') return textModelsForProvider(textProviderComposite.value)
+  return appState.modelListCache[kind] || []
+}
+
+// 切换某类型的供应商：落盘后重新拉模型列表，并把该类型模型切到新目录首项
+async function onKindProviderChange(kind: 'text' | 'image' | 'video', provider: string) {
+  const ok = await setKindProvider(kind, provider)
+  if (!ok) return
+  const options = kindModelOptions(kind)
+  if (options.length > 0) appState.models[kind] = options[0]
+}
+
 // 供应商新增表单：拉取候选模型（不落盘）
 async function onFetchProviderModels() {
   const editingProviderId =
@@ -473,69 +515,6 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
       </div>
       <p class="hint mb-4">{{ t('providerManageHint') }}</p>
 
-      <!-- 第三方供应商使用说明：默认折叠，点 Read more 展开 -->
-      <div class="rounded-lg bg-paper-3/60 px-4 py-3 text-xs leading-relaxed mb-4">
-        <div class="flex items-center justify-between gap-3">
-          <p class="font-medium text-ink-2">{{ t('providerIntroTitle') }}</p>
-          <button
-            type="button"
-            class="text-accent hover:text-ink transition whitespace-nowrap"
-            :aria-expanded="introOpen"
-            data-track="toggle_provider_intro"
-            @click="introOpen = !introOpen"
-          >{{ introOpen ? t('providerReadLess') : t('providerReadMore') }}</button>
-        </div>
-        <div v-show="introOpen" class="mt-2">
-        <!-- 官网教程导流：免费 Token / 供应商配置图文教程 -->
-        <p class="mb-2">
-          <a
-            :href="FREE_TOKENS_GUIDE_URL"
-            target="_blank"
-            rel="noopener"
-            class="text-accent hover:text-ink transition-colors underline decoration-dotted underline-offset-2"
-          >{{ t('providerIntroGuide') }}</a>
-        </p>
-        <ul class="list-disc pl-4 space-y-1.5 text-muted">
-          <li>{{ t('providerIntroFree') }}</li>
-          <li>
-            {{ t('providerIntroText') }}
-            <ul class="list-disc pl-4 mt-1.5 space-y-1">
-              <li>
-                <a
-                  href="https://developer.amd.com.cn/radeon/modelapis"
-                  target="_blank"
-                  rel="noopener"
-                  class="underline decoration-dotted underline-offset-2 hover:text-ink transition-colors"
-                >{{ t('providerIntroAmdEntry') }}</a>
-              </li>
-              <li>
-                {{ t('providerIntroAmdEndpoint') }}
-                <code class="font-mono text-ink-2 select-all">https://developer.amd.com.cn/radeon/api/v1</code>
-              </li>
-              <li>{{ t('providerIntroAmdModels') }}</li>
-              <li>{{ t('providerIntroAmdNote') }}</li>
-            </ul>
-          </li>
-          <li>
-            {{ t('providerIntroMedia') }}{{ t('providerIntroMediaRecommend') }}
-            <a
-              :href="GITHUB_REPO + '/issues/new'"
-              target="_blank"
-              rel="noopener"
-              class="text-accent hover:text-ink transition-colors"
-            >GitHub Issue</a>
-            <span class="mx-1">/</span>
-            <a
-              :href="GITHUB_REPO + '/discussions'"
-              target="_blank"
-              rel="noopener"
-              class="text-accent hover:text-ink transition-colors"
-            >GitHub Discussion</a>
-          </li>
-        </ul>
-        </div>
-      </div>
-
       <!-- 供应商列表：agnes（内置）+ 自定义 -->
       <div class="space-y-1.5">
         <div
@@ -629,6 +608,115 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
                 </span>
               </label>
             </div>
+          </div>
+
+          <!-- v8.4 模型档位：免费档（Agnes）/ 付费档（Infistar） -->
+          <div class="mb-4 rounded border border-rule bg-paper-3/60 p-3" data-track="lane_section">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11.5px] font-semibold text-ink">{{ t('laneTitle') }}</p>
+              <span class="chip chip-accent shrink-0">{{ laneActive === 'infistar' ? t('lanePaidName') : t('laneFreeName') }}</span>
+            </div>
+            <p class="mt-1 text-[10.5px] leading-tight text-muted">{{ t('laneHint') }}</p>
+
+            <div class="mt-2.5 grid gap-2 sm:grid-cols-2">
+              <button
+                class="rounded border px-2.5 py-2 text-start transition-colors"
+                :class="laneActive === 'agnes' ? 'border-accent/50 bg-accent/10' : 'border-rule bg-paper hover:border-rule-2'"
+                :disabled="laneSwitching"
+                data-track="switch_lane"
+                @click="switchLane('agnes')"
+              >
+                <span class="flex items-center gap-1.5">
+                  <span class="text-[11.5px] font-semibold text-ink">{{ t('laneFreeName') }}</span>
+                  <span class="chip shrink-0">{{ t('laneFreeTag') }}</span>
+                </span>
+                <span class="mt-0.5 block text-[10px] leading-tight text-muted">{{ t('laneFreeDesc') }}</span>
+              </button>
+              <button
+                class="rounded border px-2.5 py-2 text-start transition-colors"
+                :class="laneActive === 'infistar' ? 'border-accent/50 bg-accent/10' : 'border-rule bg-paper hover:border-rule-2'"
+                :disabled="laneSwitching"
+                data-track="switch_lane"
+                @click="switchLane('infistar')"
+              >
+                <span class="flex items-center gap-1.5">
+                  <span class="text-[11.5px] font-semibold text-ink">{{ t('lanePaidName') }}</span>
+                  <span class="chip shrink-0">{{ t('lanePaidTag') }}</span>
+                </span>
+                <span class="mt-0.5 block text-[10px] leading-tight text-muted">{{ t('lanePaidDesc') }}</span>
+              </button>
+            </div>
+
+            <p class="mt-2 text-[10px] leading-tight text-muted">{{ t('laneFreeNotice') }}</p>
+
+            <!-- 付费档接入表单（未配置时默认展开；已配置后可改） -->
+            <details class="mt-2" :open="!laneInfistarConfigured">
+              <summary class="cursor-pointer text-[10.5px] font-medium text-ink-2">
+                {{ t('laneInfistarSetup') }}
+                <span v-if="laneInfistarConfigured" class="ms-1 text-[10px] text-muted">· {{ t('laneConfigured') }}</span>
+              </summary>
+              <div class="mt-2 space-y-2">
+                <label class="block">
+                  <span class="label">{{ t('laneInfistarBase') }}</span>
+                  <input v-model="laneBaseUrl" class="input mono text-[11px]" placeholder="https://infistar.cc/v1" />
+                </label>
+                <label class="block">
+                  <span class="label">{{ t('laneInfistarKey') }}</span>
+                  <input
+                    v-model="laneApiKey"
+                    type="password"
+                    class="input mono text-[11px]"
+                    :placeholder="appState.lane.infistar.api_key || 'sk-...'"
+                    autocomplete="off"
+                  />
+                </label>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label class="block">
+                    <span class="label">{{ t('modelTagText') }}</span>
+                    <input v-model="laneModelText" class="input mono text-[11px]" list="lane-text-models" />
+                  </label>
+                  <label class="block">
+                    <span class="label">{{ t('modelTagImage') }}</span>
+                    <input v-model="laneModelImage" class="input mono text-[11px]" list="lane-image-models" />
+                  </label>
+                  <label class="block">
+                    <span class="label">{{ t('modelTagVideo') }}</span>
+                    <input v-model="laneModelVideo" class="input mono text-[11px]" list="lane-video-models" />
+                  </label>
+                </div>
+                <datalist id="lane-text-models">
+                  <option v-for="m in appState.lane.infistar.presets.text" :key="m" :value="m" />
+                </datalist>
+                <datalist id="lane-image-models">
+                  <option v-for="m in appState.lane.infistar.presets.image" :key="m" :value="m" />
+                </datalist>
+                <datalist id="lane-video-models">
+                  <option v-for="m in appState.lane.infistar.presets.video" :key="m" :value="m" />
+                </datalist>
+                <p class="text-[10px] leading-tight text-muted">{{ t('laneCostHint') }}</p>
+                <!-- 去注册：唯一对外导流入口，必须带专属参数（不出现裸域名链接） -->
+                <p class="text-[10px] leading-tight text-muted">
+                  {{ t('laneNoKeyYet') }}
+                  <a
+                    href="https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link"
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    class="text-accent underline underline-offset-2"
+                  >{{ t('laneRegister') }}</a>
+                </p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button class="btn btn-quiet btn-xs" :disabled="laneTestBusy" @click="testLaneInfistar">
+                    {{ laneTestBusy ? t('laneTesting') : t('laneTest') }}
+                  </button>
+                  <button class="btn btn-primary btn-xs" @click="saveLaneInfistar">{{ t('laneSaveBtn') }}</button>
+                  <span
+                    v-if="laneTestResult"
+                    class="text-[10px]"
+                    :class="laneTestResult.ok ? 'text-success' : 'text-danger'"
+                  >{{ laneTestResult.text }}</span>
+                </div>
+              </div>
+            </details>
           </div>
 
           <!-- API Key -->
@@ -867,122 +955,150 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
         </div>
       </div>
       <p class="hint mb-4">{{ t('modelHint') }}</p>
-      <div class="space-y-3">
-        <div>
-          <label class="label">{{ t('modelSupplier') }}</label>
-          <div class="mb-1 flex justify-end">
-            <button
-              class="btn btn-quiet btn-xs text-accent whitespace-nowrap"
-              data-track="open_add_provider" @click="openAddProvider()"
-            >{{ t('providerAddBtn') }}</button>
-          </div>
-          <div class="flex gap-2">
-            <select
-              v-model="textProviderComposite"
-              class="field flex-1"
-              :aria-label="t('modelSupplier')"
-            >
-              <option v-for="opt in textProviderOptions" :key="opt.key" :value="opt.key">{{ opt.label }}</option>
-            </select>
-            <button class="btn btn-secondary whitespace-nowrap" data-track="sync_models" @click="syncModels">
-              {{ t('modelSync') }}
-            </button>
-          </div>
-          <p class="hint mt-1">{{ t('providerTextHint') }}</p>
-          <label class="label mt-3">{{ t('modelTextLabel') }}</label>
-          <select
-            v-model="appState.models.text"
-            class="flex-1 field"
-            :aria-label="t('modelTextLabel')"
-          >
-            <option v-if="textModelOptions.length === 0" value="">{{ t('providerNoModels') }}</option>
-            <option v-for="m in textModelOptions" :key="m" :value="m">{{ modelDisplayLabel(m) }}</option>
-          </select>
-          <p v-if="textModelOptions.length === 0" class="hint mt-1.5">{{ t('providerNoModels') }}</p>
-          <p v-if="betaHintVisible" class="mt-1.5 text-[11.5px] text-accent">{{ t('modelBetaHint') }}</p>
-          <p v-if="isPaidModel(appState.models.text)" class="text-[11.5px] text-warning mt-1.5">{{ t('modelPaidHint') }}</p>
-        </div>
-        <div>
-          <label class="label">{{ t('modelImageLabel') }}</label>
-          <select v-model="appState.models.image" class="flex-1 field">
-            <option v-for="m in appState.modelListCache.image" :key="m" :value="m">{{ modelDisplayLabel(m) }}</option>
-          </select>
-          <p v-if="isPaidModel(appState.models.image)" class="text-[11.5px] text-warning mt-1.5">{{ t('modelPaidHint') }}</p>
-        </div>
-        <!-- v6.2：开放视频模型选择 + 三模型差异说明 -->
-        <div>
-          <label class="label">{{ t('modelVideoLabel') }} (v6.2)</label>
-          <select v-model="appState.models.video" class="flex-1 field">
-            <option v-for="m in sortedVideoModels" :key="m" :value="m">{{ modelDisplayLabel(m) }}{{ vmCaps.isAdapted(m) ? '' : ' ⚠' }}</option>
-          </select>
-          <!-- v7.0 U8：上游有、本地能力表无的模型显式提示（避免「模型可见档位不能用」） -->
-          <p v-if="appState.models.video && !vmCaps.isAdapted(appState.models.video)" class="text-[11.5px] text-warning mt-1.5">{{ t('vmUnadaptedHint') }}</p>
-          <p v-if="vmCaps.isPaidTag(appState.models.video)" class="text-[11.5px] text-warning mt-1.5">{{ t('modelPaidHint') }}</p>
-          <p v-else-if="vmCaps.priceText(appState.models.video)" class="mt-1.5 text-[11.5px] text-success">{{ vmCaps.priceText(appState.models.video) }}</p>
 
-          <!-- 三模型差异对比（选模型阶段详细说明） -->
-          <div v-if="vmCaps.allCapabilities().length > 0" class="mt-3 rounded border border-rule bg-paper p-3">
-            <p class="mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{{ t('vmDiffTitle') }}</p>
-            <div class="overflow-x-auto">
-              <table class="w-full text-[11px] leading-relaxed">
-                <thead>
-                  <tr class="text-muted">
-                    <th class="text-left font-normal pr-3 py-0.5">{{ t('vmColCapability') }}</th>
-                    <th v-for="item in vmCaps.allCapabilities()" :key="item.model" class="text-left font-normal px-2 py-0.5 whitespace-nowrap">
-                      <span :class="item.model === appState.models.video ? 'text-accent' : ''">{{ item.caps.label }}</span>
-                      <span v-if="item.caps.price === 'paid'" class="text-amber-400"> {{ t('vmTagPaid') }}</span>
-                      <span v-else-if="item.caps.price === 'free'" class="text-green-400"> {{ t('vmTagFree') }}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody class="text-ink-2">
-                  <tr>
-                    <td class="whitespace-nowrap pr-3 py-0.5 text-muted">{{ t('vmColPrice') }}</td>
-                    <td v-for="item in vmCaps.allCapabilities()" :key="'p' + item.model" class="px-2 py-0.5" :class="item.caps.price === 'paid' ? 'text-amber-400' : 'text-green-400'">
-                      {{ vmCaps.priceText(item.model) }}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="whitespace-nowrap pr-3 py-0.5 text-muted">{{ t('vmColMode') }}</td>
-                    <td v-for="item in vmCaps.allCapabilities()" :key="'m' + item.model" class="px-2 py-0.5">
-                      {{ vmCaps.modeOptions(item.model).map((x) => x.label).join(' · ') }}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="whitespace-nowrap pr-3 py-0.5 text-muted">{{ t('vmColDuration') }}</td>
-                    <td v-for="item in vmCaps.allCapabilities()" :key="'d' + item.model" class="px-2 py-0.5">
-                      {{ vmDurationsLabel(item.caps.durations) }}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="whitespace-nowrap pr-3 py-0.5 text-muted">{{ t('vmColResolution') }}</td>
-                    <td v-for="item in vmCaps.allCapabilities()" :key="'r' + item.model" class="px-2 py-0.5">
-                      <template v-if="item.caps.resolution && item.caps.resolution.type === 'pixels'">
-                        {{ vmPixelLabel(item.caps.resolution.options) }}
-                      </template>
-                      <template v-else-if="item.caps.resolution">
-                        {{ vmRatioListText(item) }}<span v-if="item.caps.resolution.sizes.length > 1">（{{ item.caps.resolution.sizes.join(' / ') }}）</span>
-                      </template>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="whitespace-nowrap pr-3 py-0.5 text-muted">{{ t('vmColNegative') }}</td>
-                    <td v-for="item in vmCaps.allCapabilities()" :key="'n' + item.model" class="px-2 py-0.5">
-                      {{ item.caps.supports_negative ? t('vmYes') : t('vmNo') }}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="whitespace-nowrap pr-3 py-0.5 text-muted">{{ t('vmColRefVideo') }}</td>
-                    <td v-for="item in vmCaps.allCapabilities()" :key="'v' + item.model" class="px-2 py-0.5">
-                      {{ item.caps.supports_ref_video ? t('vmYes') : t('vmNo') }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p class="hint mt-2">{{ vmCaps.descOf(appState.models.video) }}</p>
-          </div>
+      <!-- v8.5：Infistar 供应商说明 + 一键切回免费 -->
+      <div class="mb-4 rounded border border-rule bg-paper-3/60 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-[11.5px] font-semibold text-ink">{{ t('infistarCardTitle') }}</p>
+          <button
+            class="btn btn-quiet btn-xs text-accent whitespace-nowrap"
+            data-track="reset_all_free"
+            @click="resetAllToFree"
+          >{{ t('resetFreeBtn') }}</button>
         </div>
+        <p class="mt-1 text-[10.5px] leading-relaxed text-muted">{{ t('infistarCardDesc') }}</p>
+        <p class="mt-1 text-[10.5px] leading-relaxed text-muted">{{ t('infistarCardPrice') }}</p>
+        <p class="mt-1 text-[10.5px] leading-tight text-muted">
+          {{ t('laneNoKeyYet') }}
+          <a
+            href="https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link"
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            class="text-accent underline underline-offset-2"
+          >{{ t('laneRegister') }}</a>
+        </p>
+        <details class="mt-2" :open="!laneInfistarConfigured">
+          <summary class="cursor-pointer text-[10.5px] font-medium text-ink-2">
+            {{ t('laneInfistarSetup') }}
+            <span v-if="laneInfistarConfigured" class="ms-1 text-[10px] text-muted">· {{ t('laneConfigured') }}</span>
+          </summary>
+          <div class="mt-2 space-y-2">
+            <label class="block">
+              <span class="label">{{ t('laneInfistarBase') }}</span>
+              <select
+                :value="laneBaseUrl"
+                class="field mono w-full text-[11px]"
+                :aria-label="t('laneInfistarBase')"
+                @change="laneBaseUrl = ($event.target as HTMLSelectElement).value"
+              >
+                <option
+                  v-for="opt in appState.lane.infistar.base_url_options"
+                  :key="opt"
+                  :value="opt"
+                >{{ opt }}{{ opt === appState.lane.infistar.base_url_options[0] ? ` · ${t('laneDomainDefault')}` : '' }}</option>
+              </select>
+              <p class="mt-1 text-[10px] leading-tight text-muted">{{ t('laneDomainHint') }}</p>
+            </label>
+            <label class="block">
+              <span class="label">{{ t('laneInfistarKey') }}</span>
+              <input
+                v-model="laneApiKey"
+                type="password"
+                class="input mono text-[11px]"
+                :placeholder="appState.lane.infistar.api_key || 'sk-...'"
+                autocomplete="off"
+              />
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button class="btn btn-quiet btn-xs" :disabled="laneTestBusy" @click="testLaneInfistar">
+                {{ laneTestBusy ? t('laneTesting') : t('laneTest') }}
+              </button>
+              <button class="btn btn-primary btn-xs" @click="saveLaneInfistar">{{ t('laneSaveBtn') }}</button>
+              <span
+                v-if="laneTestResult"
+                class="text-[10px]"
+                :class="laneTestResult.ok ? 'text-success' : 'text-danger'"
+              >{{ laneTestResult.text }}</span>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="space-y-4">
+        <!-- v8.5：三类各自「先选供应商 → 再选模型」，Infistar 只是供应商之一。
+             下拉可选 + 允许手动填入（Infistar 模型目录随账户变化，不能只靠固定列表）。 -->
+        <div
+          v-for="kind in (['text', 'image', 'video'] as const)"
+          :key="kind"
+          class="rounded border border-rule bg-paper p-3"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="label !mb-0">{{ t(`modelKind_${kind}`) }}</label>
+            <span
+              v-if="appState.modelProviders[kind] === 'infistar'"
+              class="chip chip-warning shrink-0"
+            >{{ t('providerPaidTag') }}</span>
+          </div>
+
+          <!-- ① 供应商 -->
+          <div class="mt-1.5">
+            <label class="label">{{ t('modelSupplier') }}</label>
+            <select
+              :value="appState.modelProviders[kind]"
+              class="field w-full"
+              :aria-label="t('modelSupplier')"
+              @change="onKindProviderChange(kind, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="agnes">{{ t('providerAgnesOption') }}</option>
+              <option value="infistar" :disabled="!laneInfistarConfigured">
+                {{ t('providerInfistarOption') }}{{ laneInfistarConfigured ? '' : ` · ${t('laneNotConnected')}` }}
+              </option>
+            </select>
+          </div>
+
+          <!-- ② 模型：下拉 + 手动填入 -->
+          <div class="mt-2">
+            <label class="label">{{ t('modelPickLabel') }}</label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select
+                class="field min-w-0 flex-1"
+                :value="appState.models[kind]"
+                :aria-label="t('modelPickLabel')"
+                @change="appState.models[kind] = ($event.target as HTMLSelectElement).value"
+              >
+                <option v-if="kindModelOptions(kind).length === 0" :value="appState.models[kind]">
+                  {{ appState.models[kind] || t('providerNoModels') }}
+                </option>
+                <option v-for="m in kindModelOptions(kind)" :key="m" :value="m">
+                  {{ m }}{{ appState.modelProviders[kind] === 'infistar' ? ` · ${t('providerPaidTag')}` : '' }}
+                </option>
+              </select>
+              <button
+                class="btn btn-quiet btn-xs shrink-0"
+                data-track="sync_models"
+                @click="syncModels"
+              >{{ t('modelSync') }}</button>
+            </div>
+            <!-- 手动填入：让「可以自己填模型 ID」这件事可见，而不是藏在说明里 -->
+            <input
+              v-model="appState.models[kind]"
+              class="input mono mt-1.5 w-full text-[11px]"
+              :placeholder="t('modelManualPlaceholder')"
+              :aria-label="t('modelManualPlaceholder')"
+            />
+            <p class="mt-1 text-[10px] leading-tight text-muted">
+              {{ appState.modelProviders[kind] === 'infistar' ? t('modelManualHintPaid') : t('modelManualHint') }}
+            </p>
+          </div>
+
+          <!-- 付费标注：一旦选中 infistar 模型，必须显式提示按量计费 -->
+          <p
+            v-if="appState.modelProviders[kind] === 'infistar'"
+            class="mt-2 rounded border border-warning/30 bg-warning/10 px-2 py-1.5 text-[10.5px] leading-tight text-warning"
+          >{{ t('providerPaidHint') }}</p>
+        </div>
+
+        <p class="hint">{{ t('modelHintFreeNote') }}</p>
       </div>
       <div class="mt-4 flex items-center gap-2">
         <button class="btn btn-primary" data-track="save_models" @click="saveModels">{{ t('save') }}</button>

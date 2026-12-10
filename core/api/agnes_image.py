@@ -11,10 +11,15 @@ from typing import List, Optional
 import requests
 
 from core.api.error_collector import collect_error, collect_error_from_exception
-from core.api.key_manager import get_key_ring
+from core.api.key_manager import get_kind_key_ring
+
+
+def get_key_ring(kind: str = "image"):
+    """兼容层：既有测试按 ``get_key_ring`` 打桩（v8.5）。"""
+    return get_kind_key_ring(kind)
 from core.api.rate_limiter import get_rate_limiter
 from core.api.retry_policy import BusyTracker, busy_delay, fault_delay, is_busy_signal
-from core.config import get_base_url_for_key
+from core.config import get_base_url_for_key, uses_infistar
 from utils.image import download_image
 from utils.image_normalizer import normalize_reference_path
 
@@ -146,6 +151,32 @@ class AgnesImageAPI:
             return await self._path_to_b64(ref)
         return ref
 
+    @staticmethod
+    def _infistar_edit_form(payload: dict, reference_image_paths: List[str]) -> tuple:
+        """把图生图请求转成 ``/images/edits`` 的 multipart 表单。
+
+        Infistar 文档：图像编辑用 ``POST /v1/images/edits``，``image`` 为文件、
+        ``prompt`` 为修改指令、``model`` 必填。多张参考图时首张作为 ``image``，
+        其余以 ``image[]`` 追加（OpenAI 兼容网关的常见扩展；不支持时上游会忽略，
+        不会报错）。
+        """
+        data = {"model": payload["model"], "prompt": payload["prompt"]}
+        if payload.get("size"):
+            data["size"] = payload["size"]
+        files = []
+        for idx, path in enumerate(reference_image_paths):
+            try:
+                with open(path, "rb") as f:
+                    blob = f.read()
+            except OSError:
+                logger.warning("[AgnesImage] reference image unreadable: %s", path)
+                continue
+            name = os.path.basename(path) or f"image_{idx}.png"
+            field = "image" if idx == 0 else "image[]"
+            mime = mimetypes.guess_type(name)[0] or "image/png"
+            files.append((field, (name, blob, mime)))
+        return files, data
+
     async def generate_single_image(
         self,
         prompt: str,
@@ -169,6 +200,10 @@ class AgnesImageAPI:
                     len(reference_image_paths), max_refs, model,
                 )
                 reference_image_paths = reference_image_paths[:max_refs]
+        # v8.4：付费档（Infistar）按 OpenAI 兼容口径组包——顶层 size/n 直接给，
+        # 参考图走 ``POST /images/edits``（multipart），**不用** Agnes 的
+        # ``extra_body.image`` 私有扩展（Infistar 不认这个字段）。
+        infistar = uses_infistar("image")
         payload: dict = {
             "model": model,
             "prompt": prompt,
@@ -176,10 +211,10 @@ class AgnesImageAPI:
             "n": 1,
         }
 
-        if kwargs.get("negative_prompt"):
+        if kwargs.get("negative_prompt") and not infistar:
             payload["negative_prompt"] = kwargs["negative_prompt"]
 
-        if reference_image_paths:
+        if reference_image_paths and not infistar:
             # 优化 2：入参处先归一化参考图（尺寸统一 + 体积压缩），再 resolve。
             # 目标尺寸从 size（"768x1152"）解析，失败回退 1024x1024。
             sw, sh = 1024, 1024
@@ -221,13 +256,26 @@ class AgnesImageAPI:
                 # 动态超时：第一次 120s，后续逐步增加（图像生成较慢，放宽读超时）
                 read_timeout = _READ_TIMEOUT_BASE_SECONDS * (attempt + 1)
                 key = ring.next()
-                resp = await asyncio.to_thread(
-                    requests.post,
-                    f"{get_base_url_for_key(key)}/images/generations",
-                    headers=self._auth_headers(key),
-                    json=payload,
-                    timeout=(30, read_timeout),
-                )
+                base = get_base_url_for_key(key)
+                if infistar and reference_image_paths:
+                    # 参考图 → /images/edits（multipart 上传原图，文档口径）
+                    files, data = self._infistar_edit_form(payload, reference_image_paths)
+                    resp = await asyncio.to_thread(
+                        requests.post,
+                        f"{base}/images/edits",
+                        headers={"Authorization": f"Bearer {key}"},
+                        data=data,
+                        files=files,
+                        timeout=(30, read_timeout),
+                    )
+                else:
+                    resp = await asyncio.to_thread(
+                        requests.post,
+                        f"{base}/images/generations",
+                        headers=self._auth_headers(key),
+                        json=payload,
+                        timeout=(30, read_timeout),
+                    )
 
                 # ── 忙轨（429 / 所有 503）────────────────────────────────
                 # 多 Key 先换 Key 立即重试；换无可换则首跳贴限流（交给共享令牌桶）、

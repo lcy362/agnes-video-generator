@@ -291,3 +291,57 @@ def _reset_and_reload() -> KeyRing:
     """重建 KeyRing 并返回新实例（供 set_api_keys 后调用）。"""
     reset_key_ring()
     return get_key_ring()
+
+
+# ── v8.4：通道感知的 KeyRing（Agnes 免费档 / Infistar 付费档）────────────
+_infistar_instance: KeyRing | None = None
+_infistar_key: str = ""
+_infistar_lock = threading.Lock()
+
+
+def get_kind_key_ring(kind: str) -> KeyRing:
+    """返回某一类型（text / image / video）应使用的 KeyRing（v8.5）。
+
+    三类各自独立选供应商：走 infistar 的那一类用该供应商自己的单 Key Ring，
+    其余仍走 Agnes 多 Key 池。**不能**再按「全局是否有付费」一刀切——
+    否则「只有视频付费」时，文本也会拿 infistar 的 Key 去打 Agnes 端点。
+    """
+    from core.config import get_infistar_settings, uses_infistar
+
+    if not uses_infistar(kind):
+        return get_key_ring()
+    key = (get_infistar_settings().api_key or "").strip()
+    if not key:
+        raise RuntimeError("Infistar provider requires an API key")
+    global _infistar_instance, _infistar_key
+    with _infistar_lock:
+        if _infistar_instance is None or _infistar_key != key:
+            _infistar_instance = KeyRing([key])
+            _infistar_key = key
+    return _infistar_instance
+
+
+def get_lane_key_ring() -> KeyRing:
+    """兼容旧接口：任一类走 infistar 时返回其 Ring（新代码请用 get_kind_key_ring）。
+
+    - ``agnes``：既有全局 KeyRing（多 Key 轮换，行为不变）；
+    - ``infistar``：单 Key Ring（该通道自己的 Key），**不读取 Agnes Key 池**——
+      否则会用 Agnes 的 Key 打 Infistar 网关，必然 401；同时保证没有 Agnes Key
+      的用户也能只用付费档。
+
+    Raises:
+        RuntimeError: 付费档已启用但没有配置 Key。
+    """
+    from core.config import get_infistar_settings, is_infistar_lane
+
+    if not is_infistar_lane():
+        return get_key_ring()
+    key = (get_infistar_settings().api_key or "").strip()
+    if not key:
+        raise RuntimeError("Infistar lane requires an API key")
+    global _infistar_instance, _infistar_key
+    with _infistar_lock:
+        if _infistar_instance is None or _infistar_key != key:
+            _infistar_instance = KeyRing([key])
+            _infistar_key = key
+    return _infistar_instance

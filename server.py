@@ -55,6 +55,12 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # v8.5：把 v8.4 的全局「档位」一次性迁移成文本/图像/视频三类独立供应商记录。
+    # 必须早于任何模型解析——否则老配置会让三类全部解析成付费档（误计费）。
+    from core.config import migrate_legacy_lane
+
+    migrate_legacy_lane()
+
     # 初始化工作目录 / uploads / 错误收集根路径，并重置上次异常退出的遗留任务
     init_runtime_state()
 

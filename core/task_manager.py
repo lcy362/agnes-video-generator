@@ -68,9 +68,31 @@ class TaskManager:
             self._state.created_at = now
         self._state.updated_at = now
         self._apply_long_task_default()
+        self._apply_lane_snapshot()
         self._save()
         logger.info(f"[TaskManager] Created task {self.task_id}, type={self._state.task_type}")
         return self._state
+
+    def _apply_lane_snapshot(self) -> None:
+        """v8.4：把当前档位与所用模型写进任务快照（只写一次）。
+
+        为什么要快照：用户可能在任务跑到一半时切档，进度页必须显示**建任务时**
+        的档位，否则历史任务会被误标成新档。读取失败不影响建任务。
+        """
+        if getattr(self._state, "lane", ""):
+            return
+        try:
+            from core.config import MODEL_KINDS, get_kind_provider, get_selected_models
+
+            models = get_selected_models()
+            providers = {kind: get_kind_provider(kind) for kind in MODEL_KINDS}
+            self._state.providers = providers
+            # 兼容旧字段：任务主类型是视频/图片时取对应供应商
+            primary = "image" if str(getattr(self._state, "task_type", "")) == "image" else "video"
+            self._state.lane = providers.get(primary, "")
+            self._state.lane_model = models.get(primary) or ""
+        except Exception:  # noqa: BLE001 - 快照失败绝不影响建任务
+            logger.debug("[TaskManager] provider snapshot failed", exc_info=True)
 
     def _apply_long_task_default(self) -> None:
         """v8.3：按设置页的全局默认给新任务开启长任务模式。

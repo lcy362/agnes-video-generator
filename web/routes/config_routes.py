@@ -8,6 +8,8 @@ import os
 import re
 import time
 
+import requests
+
 from fastapi import APIRouter, Form, HTTPException
 
 logger = logging.getLogger(__name__)
@@ -22,6 +24,25 @@ from core.config import (
     API_OPENAI,
     APP_VERSION,
     DEFAULT_TEXT_MODEL,
+    DEFAULT_INFISTAR_BASE_URL,
+    INFISTAR_BASE_URL_OPTIONS,
+    INFISTAR_DEFAULT_MODELS,
+    INFISTAR_MODEL_PRESETS,
+    LANE_AGNES,
+    LANE_INFISTAR,
+    MODEL_KINDS,
+    any_infistar_selected,
+    get_active_lane,
+    get_infistar_settings,
+    get_kind_provider,
+    infistar_is_configured,
+    is_infistar_lane,
+    mask_secret,
+    reset_all_to_agnes,
+    save_infistar_settings,
+    set_active_lane,
+    set_kind_provider,
+    uses_infistar,
     PROVIDER_AGNES,
     REGRESSION_WORKING_DIR_ENV,
     WATERMARK_PROMO_TEXT_EN,
@@ -93,6 +114,8 @@ async def get_config():
         "watermark_promo_zh": WATERMARK_PROMO_TEXT_ZH,
         "watermark_promo_en": WATERMARK_PROMO_TEXT_EN,
         "models": get_selected_models(),
+        # v8.4：当前档位（agnes 免费档 / infistar 付费档）摘要，前端据此渲染开关
+        "lane": _lane_summary(),
         "agnes_domain": get_agnes_domain(),
         "agnes_domains": list(AGNES_DOMAIN_MAP.keys()),
         # v8.0：快速重试模式全局设置（auto=到条件自动开启，无需用户在任务页点）
@@ -594,6 +617,8 @@ async def list_models(refresh: bool = False):
     结果在服务端缓存 TTL 秒；普通页面加载走缓存瞬时返回，
     仅“刷新列表”按钮（?refresh=1）或缓存过期时才重新请求外部接口。
     """
+    # v8.5：按类取 Key 的逻辑收在 fetch_available_models 内部（它会为走 agnes 的
+    # 类型单独取 agnes 的 Key）。这里只做「一个 Key 都没有」的兜底校验。
     key = get_api_key()
     if not key:
         raise HTTPException(status_code=400, detail=translate("config.api_key_not_configured"))
@@ -1038,3 +1063,164 @@ async def sync_text_provider_models(provider: str = "", models_json: str = Form(
     )
     save_text_provider(updated)
     return {"ok": True}
+
+
+# ═══════════════════════════════════════════════════════════════════
+# v8.4：通道（Agnes 免费档 / Infistar 付费档）
+# ═══════════════════════════════════════════════════════════════════
+#
+# 口径（docs/plans/infistar-integration.md §二）：Infistar 为**第三方付费服务**，
+# 需用户自备 API Key、按量计费；工具本身与 Agnes 免费档完全不受影响。切档只换
+# base_url / Key / 模型名，任务流程与界面不变。Key 回传一律掩码。
+
+
+def _lane_summary() -> dict:
+    """三类供应商选择 + 两条通道的配置摘要（不含 Key 明文）。"""
+    inf = get_infistar_settings()
+    providers = {kind: get_kind_provider(kind) for kind in MODEL_KINDS}
+    return {
+        # v8.5：三类各自独立（前端两步配置的第二层用它回显）
+        "providers": providers,
+        # 兼容旧字段：任一类走 infistar 即视为付费上下文
+        "active": LANE_INFISTAR if any_infistar_selected() else LANE_AGNES,
+        "agnes": {
+            "id": LANE_AGNES,
+            "label": "Agnes · free",
+            "paid": False,
+            "configured": bool(get_api_key()),
+        },
+        "infistar": {
+            "id": LANE_INFISTAR,
+            "label": "Infistar · paid",
+            "paid": True,
+            "configured": infistar_is_configured(),
+            "base_url": inf.base_url or DEFAULT_INFISTAR_BASE_URL,
+            "base_url_options": list(INFISTAR_BASE_URL_OPTIONS),
+            "api_key": mask_secret(inf.api_key),
+            "models": {
+                kind: (inf.models or {}).get(kind) or INFISTAR_DEFAULT_MODELS.get(kind, "")
+                for kind in ("text", "image", "video")
+            },
+            "presets": INFISTAR_MODEL_PRESETS,
+        },
+    }
+
+
+@router.get("/api/lane")
+async def get_lane():
+    """读取当前档位与两条通道的配置摘要。"""
+    return {"ok": True, **_lane_summary()}
+
+
+@router.post("/api/lane/activate")
+async def activate_lane(lane: str = Form(...)):
+    """切换档位（一键切换）。
+
+    切到 ``infistar`` 前必须已保存 Key，否则 400——避免切过去后每个请求都 401。
+    切档不影响任何已创建任务的记录（任务卡按创建时的档位显示）。
+    """
+    try:
+        active = set_active_lane(lane)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    # 切档后模型列表缓存作废（两档的模型目录完全不同）
+    _MODEL_CACHE["models"] = None
+    _MODEL_CACHE["ts"] = 0
+    reset_key_ring()
+    return {"ok": True, **_lane_summary(), "active": active}
+
+
+@router.post("/api/provider")
+async def set_model_provider(kind: str = Form(...), provider: str = Form(...)):
+    """设置某一类型（text/image/video）使用的供应商。
+
+    这就是既有「两步配置」的第一步：先选供应商，再在 ``/api/config/models``
+    里选该供应商下的模型。三类互不影响。
+    """
+    try:
+        value = set_kind_provider(kind, provider)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _MODEL_CACHE["models"] = None
+    _MODEL_CACHE["ts"] = 0
+    reset_key_ring()
+    return {"ok": True, "kind": kind, "provider": value, **_lane_summary()}
+
+
+@router.post("/api/provider/reset-free")
+async def reset_to_free():
+    """一键把三类模型全部切回 Agnes 免费档（含模型 ID 复位）。"""
+    models = reset_all_to_agnes()
+    _MODEL_CACHE["models"] = None
+    _MODEL_CACHE["ts"] = 0
+    reset_key_ring()
+    return {"ok": True, "models": models, **_lane_summary()}
+
+
+@router.post("/api/lane/infistar")
+async def save_infistar_lane(
+    base_url: str = Form(None),
+    api_key: str = Form(None),
+    text: str = Form(None),
+    image: str = Form(None),
+    video: str = Form(None),
+):
+    """保存付费档配置（Base URL / Key / 三类模型）。
+
+    None = 不修改。``api_key`` 传空串表示保持原值（掩码回显场景下前端不会
+    重新提交明文）；要清空请用 ``api_key="-"``。
+    """
+    models = {
+        k: v for k, v in (("text", text), ("image", image), ("video", video)) if v
+    }
+    key_value = api_key
+    if isinstance(key_value, str) and key_value.strip() == "-":
+        key_value = ""
+    elif isinstance(key_value, str) and key_value.strip() == "":
+        key_value = None
+    try:
+        save_infistar_settings(
+            base_url=base_url or None, api_key=key_value, models=models or None,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _MODEL_CACHE["models"] = None
+    _MODEL_CACHE["ts"] = 0
+    reset_key_ring()
+    return {"ok": True, **_lane_summary()}
+
+
+@router.post("/api/lane/infistar/test")
+async def test_infistar_lane(
+    base_url: str = Form(None),
+    api_key: str = Form(None),
+):
+    """连通性探测：``GET {base_url}/models``（只读，不产生生成费用）。
+
+    前端先测再切——不通就不让切过去，避免用户在任务页才发现 Key 配错。
+    """
+    inf = get_infistar_settings()
+    base = (base_url or inf.base_url or DEFAULT_INFISTAR_BASE_URL).strip().rstrip("/")
+    key = (api_key or "").strip() or inf.api_key
+    if not key:
+        return {"ok": False, "detail": "missing_api_key"}
+    try:
+        resp = requests.get(
+            f"{base}/models",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=15,
+        )
+    except requests.RequestException as e:
+        return {"ok": False, "detail": f"network: {type(e).__name__}"}
+    if resp.status_code != 200:
+        return {
+            "ok": False,
+            "status": resp.status_code,
+            "detail": (resp.text or "")[:200],
+        }
+    try:
+        payload = resp.json()
+        ids = [m.get("id") for m in (payload.get("data") or []) if isinstance(m, dict)]
+    except ValueError:
+        ids = []
+    return {"ok": True, "status": 200, "model_count": len(ids), "sample": ids[:5]}

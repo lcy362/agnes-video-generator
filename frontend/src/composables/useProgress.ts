@@ -169,6 +169,11 @@ async function showProgress(taskId: string, dirName?: string | null): Promise<Ta
   try {
     state = await api.getTask(taskId)
     if (state && state.task_type) appState.currentTaskType = state.task_type
+    // v8.4：档位快照（历史任务可能为空串 → 徽标不显示，不臆造档位）
+    if (state) {
+      appState.currentTaskLane = (state as any).lane || ''
+      appState.currentTaskLaneModel = (state as any).lane_model || ''
+    }
   } catch {
     /* ignore */
   }

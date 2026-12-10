@@ -168,6 +168,56 @@ export function saveFastRetryConfig(opts: {
     .then((r) => r.json())
 }
 
+// ── v8.4 模型档位（Agnes 免费档 / Infistar 付费档）──
+// 回传的 api_key 只有掩码；明文只在保存时由用户输入。
+export function getLane() {
+  return request('/api/lane', { cache: 'no-store' })
+}
+
+export function activateLane(lane: 'agnes' | 'infistar') {
+  const form = new FormData()
+  form.append('lane', lane)
+  return apiFetch('/api/lane/activate', { method: 'POST', body: form })
+    .then((r) => r.json())
+}
+
+/** 设置某一类型（text/image/video）使用的供应商（v8.5 两步配置第一步） */
+export function setModelProvider(kind: 'text' | 'image' | 'video', provider: string) {
+  const form = new FormData()
+  form.append('kind', kind)
+  form.append('provider', provider)
+  return apiFetch('/api/provider', { method: 'POST', body: form }).then((r) => r.json())
+}
+
+/** 一键把三类模型全部切回 Agnes 免费档 */
+export function resetToFree() {
+  return apiFetch('/api/provider/reset-free', { method: 'POST' }).then((r) => r.json())
+}
+
+export function saveInfistarLane(payload: {
+  base_url?: string
+  api_key?: string
+  text?: string
+  image?: string
+  video?: string
+}) {
+  const form = new FormData()
+  Object.entries(payload).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') form.append(k, String(v))
+  })
+  return apiFetch('/api/lane/infistar', { method: 'POST', body: form })
+    .then((r) => r.json())
+}
+
+export function testInfistarLane(payload: { base_url?: string; api_key?: string }) {
+  const form = new FormData()
+  Object.entries(payload).forEach(([k, v]) => {
+    if (v) form.append(k, String(v))
+  })
+  return apiFetch('/api/lane/infistar/test', { method: 'POST', body: form })
+    .then((r) => r.json())
+}
+
 // ── 模型 ──
 export function getModels(refresh = false) {
   return request('/api/models' + (refresh ? '?refresh=1' : ''))

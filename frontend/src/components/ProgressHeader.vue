@@ -91,6 +91,15 @@ async function onSwitchAuto() {
         <span class="chip chip-accent shrink-0">
           {{ t(typeLabelKey[appState.currentTaskType] || '') || appState.currentTaskType }}
         </span>
+        <!-- v8.4：这一单走的哪档（付费档同时给出模型名，便于对账） -->
+        <span
+          v-if="appState.currentTaskLane"
+          class="chip shrink-0"
+          :class="appState.currentTaskLane === 'infistar' ? 'chip-warning' : ''"
+          :title="appState.currentTaskLaneModel"
+        >
+          {{ appState.currentTaskLane === 'infistar' ? t('lanePaidName') : t('laneFreeName') }}
+        </span>
         <span class="truncate text-[11.5px] text-ink-2">
           <span class="text-muted">{{ t('task_') }}</span>
           <span class="mono ms-1">{{ taskId }}</span>

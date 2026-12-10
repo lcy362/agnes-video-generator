@@ -254,7 +254,9 @@ async def test_poll_uses_pinned_key_and_its_domain(api, monkeypatch):
     assert len(seen) == 1
     url, auth = seen[0]
     assert auth == "Bearer k2"                       # 提交 Key
-    assert url.startswith("https://k2.example.com/agnesapi")  # 该 Key 的域名
+    # 无绑定记录（进程重启/旧任务）→ 回退到「按 Key 反查域名」的既有逻辑。
+    # 有绑定记录时才会用固化的 base_url（见 test_wait_for_video_reuses_submit_key）。
+    assert url.startswith("https://k2.example.com/agnesapi")
 
 
 async def test_wait_for_video_reuses_submit_key(api, monkeypatch):
@@ -280,7 +282,9 @@ async def test_wait_for_video_reuses_submit_key(api, monkeypatch):
     assert len(polled) == 1
     url, auth = polled[0]
     assert auth == "Bearer k1"                                # 与提交同一把 Key
-    assert url.startswith("https://k1.example.com/agnesapi")  # 且用该 Key 的域名
+    # v8.5：轮询用**提交时固化的** base_url（此处为真实默认域名），
+    # 不再每次按 Key 反查——避免任务运行中改配置后串到别的供应商。
+    assert url.startswith("https://apihub.agnes-ai.com/agnesapi")
 
 
 async def test_poll_consecutive_failures_gives_up(api, monkeypatch):

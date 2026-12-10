@@ -14,7 +14,12 @@ import requests
 
 from core.api.error_collector import collect_error, collect_error_from_exception
 from core.api.error_taxonomy import classify
-from core.api.key_manager import get_key_ring, key_fingerprint
+from core.api.key_manager import get_kind_key_ring, key_fingerprint
+
+# 兼容层：既有测试/调用方按模块符号 ``get_key_ring`` 打桩，这里绑成
+# 「按类型取 Ring」的包装，保持打桩点不变（v8.5）。
+def get_key_ring(kind: str = "video"):
+    return get_kind_key_ring(kind)
 from core.api.rate_limiter import get_rate_limiter, get_video_submit_limiter
 from core.api.retry_policy import (
     QUEUE_FULL_CODES,
@@ -27,6 +32,7 @@ from core.config import (
     get_api_key_domains,
     get_api_root_for_key,
     get_base_url_for_key,
+    uses_infistar,
     get_max_ref_images,
     is_v25_video_model,
     normalize_video_size,
@@ -134,10 +140,23 @@ _POLL_STYLES = (POLL_STYLE_LEGACY, POLL_STYLE_REST)
 _TASK_NOT_FOUND_CODES = {"task_not_exist", "task_not_found"}
 
 
-def _poll_url_for_style(key: str, video_id: str, model_param: str, style: str) -> str:
-    """按查询风格构造轮询 URL（域名严格取自该 Key 的绑定配置）。"""
+def _poll_url_for_style(key: str, video_id: str, model_param: str, style: str,
+                        base_url: str = "") -> str:
+    """按查询风格构造轮询 URL。
+
+    Args:
+        base_url: 提交该任务时实际使用的 Base URL（含 ``/v1``）。非空时**优先**
+            用它——任务运行中用户改 Key / 切供应商也不会把旧任务轮询到别的域名上。
+            为空（旧任务 / 进程重启）时才回退到「按 Key 反查供应商」的旧逻辑。
+    """
+    base = (base_url or "").rstrip("/")
     if style == POLL_STYLE_REST:
+        if base:
+            return f"{base}/videos/{video_id}"
         return f"{get_base_url_for_key(key)}/videos/{video_id}"
+    root = base[:-3] if base.endswith("/v1") else ""
+    if root:
+        return f"{root}/agnesapi?video_id={video_id}{model_param}"
     return f"{get_api_root_for_key(key)}/agnesapi?video_id={video_id}{model_param}"
 
 
@@ -389,6 +408,8 @@ class AgnesVideoAPI:
         # 每个 Key 绑定自己的域名（com/cn），混用会打错站点 → 401 Invalid token；
         # 多 Key 池下换 Key 还可能看不到别人账号下的任务（404）。
         self._task_keys: dict = {}
+        # v8.5：提交时的 base_url / 端点风格（轮询严格复用，避免串到别的供应商）
+        self._task_bases: dict = {}
         # v7.7 快速重试模式：由流水线注入的可选钩子（见 core/api/fast_retry.py）。
         # 默认 None = 完全走原有忙轨节奏，行为与引入本功能前一致（零回归）。
         self.fast_retry_hook = None
@@ -407,12 +428,24 @@ class AgnesVideoAPI:
 
     # ── 任务与 Key 绑定（v7.3）──────────────────────────────────────
 
-    def _remember_task_key(self, video_id: str, key: str) -> None:
-        """记录提交该任务所用的 Key（供 ``wait_for_video`` 复用）。"""
+    def _remember_task_key(self, video_id: str, key: str,
+                           base_url: str = "", poll_style: str = "") -> None:
+        """记录提交该任务所用的 Key / Base URL / 端点风格（供轮询复用）。
+
+        v8.5：**必须连 base_url 一起记**。此前轮询时用「按 Key 反查供应商」推导
+        base_url——一旦用户在任务运行中改了 Infistar 的 Key 或切了供应商，
+        旧任务就查不到归属，会退回 Agnes 域名去轮询 Infistar 的任务，必然 404
+        白等到超时。现在把提交时实际用的地址固化下来，轮询只看任务自己的记录。
+        """
         if len(self._task_keys) >= 256:
             # 长驻进程兜底：只保留最近的绑定，避免无界增长
-            self._task_keys.pop(next(iter(self._task_keys)), None)
+            oldest = next(iter(self._task_keys), None)
+            if oldest is not None:
+                self._task_keys.pop(oldest, None)
+                self._task_bases.pop(oldest, None)
         self._task_keys[video_id] = key
+        if base_url:
+            self._task_bases[video_id] = {"base_url": base_url, "poll_style": poll_style}
         # v7.8：同步落盘指纹（进程重启 / resume 后仍可找回这把 Key）
         if self.on_task_key_bound is not None:
             try:
@@ -846,17 +879,30 @@ class AgnesVideoAPI:
             )
         # 2.5 系列查询需带 model_name（text 模式可省略，但带上更通用）
         model_param = f"&model_name={self.model}" if is_v25_video_model(self.model) else ""
-        # URL 与 Key 严格配对：域名取自该 Key 的绑定配置（未绑定才回退全局域名）
+        # v8.5：提交时固化的 Base URL —— 轮询一律用它，**不按当前配置重算**。
+        # 否则任务运行中改 Key / 切供应商，旧任务会被轮询到另一个供应商的域名上。
+        bound = self._task_bases.get(video_id) or {}
+        task_base = bound.get("base_url", "")
+        if task_base:
+            logger.info(
+                f"[AgnesVideo] Video {video_id[:16]}... 使用提交时固化的 Base URL: {task_base}"
+            )
+
         def _poll_url_for(k: str, style: str = POLL_STYLE_LEGACY) -> str:
-            return _poll_url_for_style(k, video_id, model_param, style)
+            return _poll_url_for_style(k, video_id, model_param, style, base_url=task_base)
 
         def _curl_for(url: str) -> str:
             return f'curl -s -H "Authorization: Bearer $AGNES_API_KEY" "{url}"'
 
         # v7.9：已确认可用的查询端点（拿到 200 后固定下来，此后每轮只查它）；
         # None = 尚未确认，本轮按「老网关 → REST」逐个试。国内站只认 REST。
-        poll_style: Optional[str] = None
-        poll_url = _poll_url_for(poll_key)
+        # 端点风格：优先用提交时固化的风格（Infistar 只有 REST），
+        # 没有绑定记录时才按当前配置推断（旧任务 / 进程重启）。
+        bound_style = bound.get("poll_style", "")
+        poll_style: Optional[str] = bound_style or (
+            POLL_STYLE_REST if uses_infistar("video") else None
+        )
+        poll_url = _poll_url_for(poll_key, poll_style or POLL_STYLE_LEGACY)
         curl_cmd = _curl_for(poll_url)
         # v7.8：绑定丢失时只在第一次 404 做一次「Key 归属探测」，避免每轮多发 N 个请求
         owner_probed = False
@@ -1108,8 +1154,16 @@ class AgnesVideoAPI:
                     result = resp.json()
                     video_id = result.get("video_id") or result.get("task_id") or result.get("id")
                     if video_id:
-                        # 记住提交 Key：此后轮询必须复用该 Key（见 _poll_task）
-                        self._remember_task_key(video_id, key)
+                        # 记住提交 Key + 当时的 base_url / 端点风格：
+                        # 此后轮询必须严格复用（见 _poll_task），不按当前配置重算
+                        self._remember_task_key(
+                            video_id, key,
+                            base_url=get_base_url_for_key(key),
+                            poll_style=(
+                                POLL_STYLE_REST
+                                if uses_infistar("video") else POLL_STYLE_LEGACY
+                            ),
+                        )
                         # v7.7：快速模式命中队列 → 通知钩子收尾（enabled=False/success）
                         self._fast_retry_notify_success(self._fast_retry_probes)
                         return video_id
@@ -1477,6 +1531,23 @@ class AgnesVideoAPI:
         reference_audio_urls: Optional[List[str]] = None,
         **kwargs,
     ) -> str:
+        # v8.4：付费档（Infistar）走该网关的文档口径（duration / resolution /
+        # ratio / content[]），与 Agnes 2.5 协议的 mode / seconds / size 不同源，
+        # 因此在此分叉；两条通道的重试、限流、错误采集完全复用同一套实现。
+        if uses_infistar("video"):
+            return await self._submit_infistar_video(
+                prompt=prompt,
+                reference_image_paths=reference_image_paths,
+                duration=duration,
+                width=width,
+                height=height,
+                seed=seed,
+                progress_callback=progress_callback,
+                first_frame=first_frame,
+                last_frame=last_frame,
+                reference_audio_urls=reference_audio_urls,
+                **kwargs,
+            )
         # 2.5 系列为标准协议（v6.2）：mode / seconds / size / aspect_ratio。
         # v2.0 渠道已于 2026-10-14 下线（docs/dev/agnes_video_upstream_behavior.md §4.0.2），
         # 不再保留 width/height/num_frames 旧协议分支，统一走 2.5 提交路径。
@@ -1493,6 +1564,124 @@ class AgnesVideoAPI:
             reference_audio_urls=reference_audio_urls,
             **kwargs,
         )
+
+    # ══════════════════════════════════════════════════════════════════
+    # v8.4：付费档（Infistar）视频提交
+    # ══════════════════════════════════════════════════════════════════
+    #
+    # 文档口径（https://doc.infistar.cc/api-reference/video-generation）：
+    #   POST /v1/videos           → 返回 id / task_id
+    #   GET  /v1/videos/{id}      → queued / pending / in_progress / completed / failed
+    #   GET  /v1/videos/{id}/content → 成品文件
+    # 请求体：model / prompt / duration / resolution / ratio / image / last_frame /
+    #        images / content[] / reference_videos / reference_audios / metadata
+    # 与 Agnes 2.5 的差异全部收在本方法内，不改动两档共用的重试与轮询。
+
+    async def _infistar_media_ref(self, ref: str) -> str:
+        """本地文件 → data URI；URL / data URI 原样返回。
+
+        Agnes 档要把本地图先经 ``/images/generations`` 托管成 URL（上游没有
+        上传端点）；Infistar 文档直接接受 Data URI，付费档再走那次托管是
+        **按张计费的多余开销**，因此这里绕过。
+        """
+        if not ref:
+            return ""
+        if ref.startswith(("http://", "https://", "data:")):
+            return ref
+        if os.path.exists(ref):
+            return await asyncio.to_thread(self._path_to_b64, ref)
+        return ref
+
+    async def _submit_infistar_video(
+        self,
+        prompt: str,
+        reference_image_paths: List[str],
+        duration: Optional[int] = None,
+        width: int = 1280,
+        height: int = 720,
+        seed: Optional[int] = None,
+        progress_callback=None,
+        first_frame: Optional[str] = None,
+        last_frame: Optional[str] = None,
+        reference_audio_urls: Optional[List[str]] = None,
+        **kwargs,
+    ) -> str:
+        """按 Infistar 文档提交视频任务，返回任务 id。"""
+        payload: dict = {
+            "model": self.model,
+            "prompt": prompt,
+            "duration": max(1, int(duration or 5)),
+            # 分辨率按**短边**判定：竖屏 720×1280 属 720p，不能拿高取 1080p
+            "resolution": "1080p" if min(width or 0, height or 0) >= 1080 else "720p",
+            "ratio": self._width_height_to_aspect_ratio(width, height),
+        }
+        if seed is not None:
+            # 文档把 seed 归入「模型特定扩展参数」，放 metadata 而不是顶层
+            payload["metadata"] = {"seed": int(seed)}
+
+        refs = [
+            await self._infistar_media_ref(p)
+            for p in (reference_image_paths or []) if p
+        ]
+        first = await self._infistar_media_ref(first_frame) if first_frame else ""
+        last = await self._infistar_media_ref(last_frame) if last_frame else ""
+
+        # 模式互斥（与 Agnes 档同序）：keyframe > reference > text
+        if first:
+            payload["image"] = first
+            if last:
+                payload["last_frame"] = last
+            mode_desc = "keyframe"
+        elif refs:
+            payload["content"] = [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": url},
+                    "role": "reference_image",
+                }
+                for url in refs[:4]
+            ] + [{"type": "text", "text": prompt}]
+            mode_desc = "reference"
+        else:
+            mode_desc = "text"
+
+        audios = [
+            u.strip() for u in (reference_audio_urls or [])
+            if isinstance(u, str) and u.strip().startswith(("http://", "https://"))
+        ][:3]
+        if audios:
+            payload["reference_audios"] = audios
+
+        logger.info(f"[InfistarVideo] {mode_desc}: {prompt[:80]}...")
+        video_id = await self._submit_with_retry(
+            payload, f"infistar-{mode_desc}", progress_callback,
+        )
+        logger.info(f"[InfistarVideo] Video submitted: {video_id[:20]}...")
+        return video_id
+
+    async def _fetch_infistar_content(
+        self, video_id: str, key: Optional[str] = None, base_url: str = "",
+    ) -> bytes:
+        """成品文件下载端点（``GET /videos/{id}/content``）。
+
+        部分线路不在任务负载里给直链，只给这个需要鉴权的下载端点；此时直接
+        取回字节，``VideoOutput`` 以 ``fmt="bytes"`` 落盘。
+        """
+        # 优先用提交时固化的 base_url，避免运行中改配置后下错站点
+        base = (base_url or "").rstrip("/") or get_base_url_for_key(key or "")
+        url = f"{base}/videos/{video_id}/content"
+        resp = await asyncio.to_thread(
+            requests.get,
+            url,
+            headers=self._auth_headers(key),
+            timeout=(15, 300),
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(
+                f"Infistar content download failed (HTTP {resp.status_code}): "
+                f"{(resp.text or '')[:200]}"
+            )
+        return resp.content
 
     @staticmethod
     def _width_height_to_aspect_ratio(width: int, height: int) -> str:
@@ -1769,6 +1958,16 @@ class AgnesVideoAPI:
         )
 
         video_url = self._extract_video_url(final)
+        if not video_url and uses_infistar("video"):
+            # 付费档部分线路只给需鉴权的 content 端点，直接取回字节
+            logger.info("[InfistarVideo] No direct URL, downloading /videos/{id}/content")
+            bound_base = (self._task_bases.get(video_id) or {}).get("base_url", "")
+            data = await self._fetch_infistar_content(
+                video_id, pinned_key, base_url=bound_base,
+            )
+            return VideoOutput(fmt="bytes", ext="mp4", data=data,
+                               perf_params=final.get("perf_params") or {},
+                               fix_rotation=False)
         if not video_url:
             raise RuntimeError(f"Agnes video: no URL in completed task: {final}")
 

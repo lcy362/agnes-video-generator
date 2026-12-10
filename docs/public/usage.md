@@ -8,6 +8,27 @@ Enter your free [Agnes AI](https://platform.agnes-ai.com) API key at the top of 
 export AGNES_API_KEY="your-api-key"
 ```
 
+## 1b. Optional paid tier — Infistar
+
+The tool ships with **two model tiers**. The default is the **free Agnes tier**; nothing below changes how the free tier works.
+
+| Tier | What it is | Cost |
+|---|---|---|
+| **Free · Agnes** (default) | The built-in free models. No payment, no credit card. | Free |
+| **Paid · Infistar** | A third-party multi-model gateway ([sign up via our exclusive link](https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link)) that also serves Claude, GPT, Gemini, Grok, DeepSeek, Kling, Vidu, Jimeng and more. You bring **your own Infistar API key**. | Billed by Infistar per usage |
+
+**Both tiers work exactly the same way** — same task types, same buttons, same parameters. Switching only changes where the models come from.
+
+### Switching
+
+1. Open **Settings → Model tier**.
+2. Paste your Infistar API key, pick the text / image / video models (any model ID from their catalogue works), then click **Test connection** (a read-only `GET /v1/models` call — it costs nothing).
+3. Save, then click the **Paid · Infistar** card to switch.
+
+Every task card and the progress header shows which tier the task is running on, so you can always tell where a result came from. Switching back to the free tier is one click, and it never requires a key.
+
+> **Infistar is a third-party paid service.** Your key is stored locally only, is never sent to any server of ours, and is never sent to the Agnes endpoints (and vice versa). The free tier, the free download and every free feature are unaffected.
+
 ## 2. Choose a Video Mode
 
 ### Single-shot clip (formerly Simple Video)

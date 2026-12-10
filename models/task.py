@@ -290,6 +290,15 @@ class BaseTaskState(BaseModel):
     final_video_file: str = ""
 
     # 实时进度（轮询模式：pipeline _emit 时更新，前端通过 GET /api/tasks/{id} 读取）
+    # ── v8.4：档位快照（Agnes 免费档 / Infistar 付费档）──
+    # 创建任务时写入，进度页与任务列表据此标注「这一单走的是哪档、哪个模型」。
+    # 旧 task_state.json 缺字段时为空串，前端按「未标注」处理（不回填当前档位，
+    # 否则历史任务会被误标成后来才切的档）。
+    lane: str = ""
+    lane_model: str = ""
+    # v8.5：三类各自可能走不同供应商，逐类快照（历史任务为空 → 前端按未标注处理）
+    providers: dict = Field(default_factory=dict)
+
     current_step: str = ""        # 当前步骤 key，如 "story"、"video_gen"
     current_status: str = ""      # "running" | "completed" | "failed"
     current_progress: float = 0.0  # 0.0 ~ 1.0

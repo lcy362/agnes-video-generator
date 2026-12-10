@@ -100,6 +100,9 @@ export interface TaskListItem {
   current_mode?: 'auto' | 'manual'
   current_checkpoint?: string
   awaiting_user?: boolean
+  // v8.4 档位快照（历史任务为空）
+  lane?: string
+  lane_model?: string
 }
 
 export interface StepDef {

@@ -184,8 +184,49 @@ class TextProvider(BaseModel):
     models: list[str] = Field(default_factory=list)
 
 
-# 文本供应商相关常量
+class InfistarLane(BaseModel):
+    """Infistar 供应商配置（v8.5：作为**内置供应商**接入，与 agnes 并列）。
+
+    定位：它就是「供应商列表」里的一个供应商（第二个内置项），不是第二套架构。
+    用户沿用既有的两步配置——① 选供应商（agnes / infistar / 自定义）→
+    ② 选该供应商下的模型——只是 v8.5 起**文本 / 图像 / 视频三类各自独立选**，
+    所以 ``models.<kind>_provider`` 分别记录。
+
+    端点形状与 agnes 一致（``/chat/completions``、``/images/generations``、
+    ``/videos``），因此复用同一批 API 客户端，仅换 base_url / Key / 模型名。
+
+    Attributes:
+        enabled: 是否已配置完成（有 Key 且通过连通性探测）。
+        base_url: 网关 Base URL（含 ``/v1``）。
+        api_key: 该通道的 Key（只落盘本地；回传前端一律掩码）。
+        models: 该通道按类型选中的模型 ID。
+    """
+
+    model_config = ConfigDict(strict=True)
+
+    enabled: bool = False
+    base_url: str = "https://infistar.ai/v1"
+    api_key: str = ""
+    models: dict[str, str] = Field(default_factory=dict)
+
+
+# 供应商（Provider）id —— agnes 免费内置 / infistar 付费内置
 PROVIDER_AGNES = "agnes"
+PROVIDER_INFISTAR = "infistar"
+
+#: 内置供应商 id（自定义文本供应商另存于 text_providers，不在这个元组里）
+PROVIDER_IDS = (PROVIDER_AGNES, PROVIDER_INFISTAR)
+#: 三类模型各自独立选择供应商，统一用 ``models.<kind>_provider`` 记录。
+MODEL_KINDS = ("text", "image", "video")
+#: 未设置 / 设为 agnes 时走免费内置供应商。
+DEFAULT_PROVIDER = PROVIDER_AGNES
+
+# 兼容 v8.4 的旧命名（全局「档位」）
+LANE_AGNES = PROVIDER_AGNES
+LANE_INFISTAR = PROVIDER_INFISTAR
+LANE_IDS = (LANE_AGNES, LANE_INFISTAR)
+
+# 文本供应商线协议常量
 API_OPENAI = "openai-completions"
 API_ANTHROPIC = "anthropic-messages"
 _ALLOWED_TEXT_PROVIDER_APIS = (API_OPENAI, API_ANTHROPIC)
@@ -209,6 +250,9 @@ class AppSettings(BaseModel):
     models: dict[str, str] = Field(default_factory=dict)
     agnes_domain: str = "com"
     text_providers: list[TextProvider] = Field(default_factory=list)
+    # v8.4：通道（Agnes 免费档 / Infistar 付费档）。缺省 = agnes，旧配置零迁移。
+    active_lane: str = LANE_AGNES
+    infistar: InfistarLane = Field(default_factory=InfistarLane)
 
 
 def load_settings() -> AppSettings:
@@ -775,6 +819,25 @@ def save_config(config: dict):
     os.replace(tmp_path, CONFIG_FILE)
 
 
+def get_api_key_for(kind: str) -> str:
+    """返回某一类型应使用的 API Key（agnes 多 Key 池 / infistar 单 Key）。
+
+    这是 v8.5 的**正确入口**：三类各自独立，不能再用一个全局 Key。
+    """
+    if uses_infistar(kind):
+        return (get_infistar_settings().api_key or "").strip()
+    keys = get_api_keys()
+    return keys[0] if keys else ""
+
+
+def get_base_url_for_kind(kind: str, key: str = "") -> str:
+    """返回某一类型应使用的 Base URL（含 /v1）。"""
+    if uses_infistar(kind):
+        base = (get_infistar_settings().base_url or DEFAULT_INFISTAR_BASE_URL).strip()
+        return base.rstrip("/")
+    return f"{get_api_root_for_key(key)}/v1"
+
+
 def get_api_key() -> str:
     """返回首个可用 Key（兼容入口）。
 
@@ -783,6 +846,11 @@ def get_api_key() -> str:
     - 用户新增 key 后（config api_keys 列表）自动返回第一个 key，
       无需改动任何调用方，即自然进入多 Key 逻辑。
     """
+    # v8.5 兼容入口：无法区分类型，返回「任意可用 Key」——
+    # 任一类走 infistar 时优先给 infistar 的 Key（付费调用方据此构造请求）；
+    # 否则走 Agnes 多 Key 池。**按类型精确取值请用 get_api_key_for(kind)**。
+    if any_infistar_selected():
+        return (get_infistar_settings().api_key or "").strip()
     keys = get_api_keys()
     return keys[0] if keys else ""
 
@@ -1273,6 +1341,271 @@ DEPRECATED_MODELS = frozenset({"agnes-2.0-flash", "agnes-2.5-flash"})
 NON_CHAT_MODELS = frozenset({"agnes-sys1-1.0"})
 
 
+# ═══════════════════════════════════════════════════
+# 通道（Lane）：Agnes 免费档 / Infistar 付费档（v8.4）
+# ═══════════════════════════════════════════════════
+#
+# 设计口径（见 docs/plans/infistar-integration.md）：
+# - Agnes = 基础免费档，默认通道，行为与本合作前完全一致；
+# - Infistar = 可选付费档，需用户自备 API Key，按量计费；
+# - 两条通道共用同一套端点与交互，切档只换 base_url / Key / 模型名；
+# - 切档**不**改变任务流程、按钮与参数面板，也不影响免费档可用性。
+
+#: Infistar 网关 Base URL 选项（含 /v1）。
+#: **默认全球站**（infistar.ai）：面向 GitHub / 官网的全球用户，跨境访问更稳；
+#: 国内用户可切到国内站（infistar.cc）。
+INFISTAR_BASE_URL_OPTIONS = (
+    "https://infistar.ai/v1",
+    "https://infistar.cc/v1",
+)
+#: 默认 Base URL —— 全球站
+DEFAULT_INFISTAR_BASE_URL = INFISTAR_BASE_URL_OPTIONS[0]
+
+#: 各类型 Infistar 默认模型（首期精选，可在设置里改）
+INFISTAR_DEFAULT_MODELS = {
+    "text": "deepseek-v4.1-flash",
+    "image": "gpt-image-2",
+    "video": "jimeng-video-3.0",
+}
+
+#: 首期候选模型（下拉开箱内容；用户仍可填任意模型 ID）
+INFISTAR_MODEL_PRESETS = {
+    "text": [
+        "deepseek-v4.1-flash",
+        "gpt-5-mini",
+        "claude-sonnet-5",
+        "gemini-3-flash",
+    ],
+    "image": [
+        "gpt-image-2",
+        "doubao-seedream-5-0-flash",
+        "qwen-image-3.0",
+        "jimeng-image-4.6",
+    ],
+    "video": [
+        "jimeng-video-3.0",
+        "minimax-h3",
+        "viduq3-turbo",
+        "kling-3.0-turbo",
+        "doubao-seedance-2.0-mini",
+    ],
+}
+
+
+def migrate_legacy_lane() -> bool:
+    """把 v8.4 的全局 ``active_lane`` 一次性迁移成三类独立供应商记录。
+
+    v8.4 只有一个全局档位，v8.5 起文本 / 图像 / 视频各自独立选。若不迁移，
+    老配置里 ``active_lane=infistar`` 会通过兼容分支让**三类全部**解析成 infistar
+    ——用户明明只想让文本走付费，图像视频却也跟着计费。
+
+    迁移规则：``active_lane == infistar`` → 三类 ``*_provider`` 都写 infistar，
+    并清掉 ``active_lane``；否则只清 ``active_lane``。幂等，可在启动时反复调用。
+
+    Returns:
+        True 表示本次确实做了迁移。
+    """
+    config = load_config()
+    if "active_lane" not in config:
+        return False
+    legacy = str(config.get("active_lane") or "").strip().lower()
+    m = config.get("models", {}) or {}
+    if legacy == PROVIDER_INFISTAR:
+        for kind in MODEL_KINDS:
+            m.setdefault(f"{kind}_builtin", PROVIDER_INFISTAR)
+    config["models"] = m
+    config.pop("active_lane", None)
+    save_config(config)
+    logger.info("[Config] migrated legacy active_lane=%s to per-kind providers", legacy or "(empty)")
+    return True
+
+
+def get_kind_provider(kind: str) -> str:
+    """返回某一类型（text / image / video）当前选中的供应商 id。
+
+    读取 ``models.<kind>_provider``；缺省（或非法）回退 :data:`DEFAULT_PROVIDER`。
+
+    兼容：v8.4 只有全局 ``active_lane``，没有 per-kind 记录——此时若旧值明确为
+    ``infistar`` 且该供应商可用，三类都按 infistar 解析，避免老配置失效。
+    """
+    if kind not in MODEL_KINDS:
+        raise ValueError(f"unknown model kind: {kind!r}")
+    settings = load_settings()
+    m = settings.models or {}
+    # 注意：`models.text_provider` 是**自定义文本供应商**的既有字段（v7.0），
+    # 不是内置供应商选择。为不破坏它，内置选择改用独立键 `models.<kind>_builtin`。
+    raw = str(m.get(f"{kind}_builtin") or "").strip().lower()
+    if raw in PROVIDER_IDS:
+        return raw
+    return DEFAULT_PROVIDER
+    # 没有任何 per-kind 记录 → 回退旧的全局档位
+    legacy = (settings.active_lane or LANE_AGNES).strip().lower()
+    return LANE_INFISTAR if legacy == LANE_INFISTAR else DEFAULT_PROVIDER
+
+
+def set_kind_provider(kind: str, provider: str) -> str:
+    """设置某一类型的供应商（落盘 ``models.<kind>_provider``）。
+
+    Raises:
+        ValueError: kind 非法，或切到 infistar 但尚未配置 Key。
+    """
+    if kind not in MODEL_KINDS:
+        raise ValueError(f"unknown model kind: {kind!r}")
+    value = (provider or "").strip().lower() or DEFAULT_PROVIDER
+    if value == PROVIDER_INFISTAR and not infistar_is_configured():
+        raise ValueError("infistar provider requires an API key")
+    config = load_config()
+    m = config.get("models", {}) or {}
+    m[f"{kind}_builtin"] = "" if value == DEFAULT_PROVIDER else value
+    config["models"] = m
+    save_config(config)
+    return value
+
+
+def uses_infistar(kind: str) -> bool:
+    """该类型是否走 Infistar（付费）。"""
+    return get_kind_provider(kind) == PROVIDER_INFISTAR
+
+
+def any_infistar_selected() -> bool:
+    """三类里是否有任意一类走 Infistar（前端「一键切回免费」用）。"""
+    return any(uses_infistar(k) for k in MODEL_KINDS)
+
+
+def reset_all_to_agnes() -> dict:
+    """一键把三类模型全部切回 agnes 免费档（模型 ID 也回到 agnes 默认值）。"""
+    config = load_config()
+    m = config.get("models", {}) or {}
+    for kind in MODEL_KINDS:
+        m[f"{kind}_builtin"] = ""
+        m[kind] = DEFAULT_MODELS[kind]
+    # 旧的全局档位一并复位，避免兼容分支又把 infistar 读回来
+    config["models"] = m
+    config["active_lane"] = LANE_AGNES
+    save_config(config)
+    return get_selected_models()
+
+
+# 兼容旧调用点（v8.4 的「全局档位」语义）：任一类走 infistar 即视为付费上下文。
+def get_active_lane() -> str:
+    """兼容旧接口：三类中任意一类走 Infistar 即返回 ``infistar``。"""
+    return LANE_INFISTAR if any_infistar_selected() else LANE_AGNES
+
+
+def is_infistar_lane() -> bool:
+    """兼容旧接口：是否有任意一类走 Infistar。"""
+    return any_infistar_selected()
+
+
+def set_active_lane(lane: str) -> str:
+    """切换档位并落盘。
+
+    切到 ``infistar`` 前必须已配置 Key，否则抛 ``ValueError``——避免出现
+    「切过去了但所有请求都 401」的半坏状态。
+
+    Args:
+        lane: ``agnes`` 或 ``infistar``。
+
+    Returns:
+        实际生效的档位。
+
+    Raises:
+        ValueError: 档位名非法，或切到付费档但未配置 Key。
+    """
+    value = (lane or "").strip().lower()
+    if value not in LANE_IDS:
+        raise ValueError(f"unknown lane: {lane!r}")
+    if value == LANE_INFISTAR and not get_infistar_settings().api_key:
+        raise ValueError("infistar lane requires an API key")
+    config = load_config()
+    config["active_lane"] = value
+    save_config(config)
+    return value
+
+
+def get_infistar_settings() -> InfistarLane:
+    """返回付费档配置（含明文 Key，仅供后端内部使用）。"""
+    settings = load_settings()
+    lane = settings.infistar
+    # 兜底：base_url 为空时回落到默认网关
+    if not (lane.base_url or "").strip():
+        return lane.model_copy(update={"base_url": DEFAULT_INFISTAR_BASE_URL})
+    return lane
+
+
+def infistar_is_configured() -> bool:
+    """付费档是否可用（有 Key 即视为已配置；连通性由「测试连接」判定）。"""
+    return bool((get_infistar_settings().api_key or "").strip())
+
+
+def save_infistar_settings(
+    base_url: Optional[str] = None,
+    api_key: Optional[str] = None,
+    models: Optional[dict] = None,
+) -> InfistarLane:
+    """保存付费档配置（None 表示不修改该字段）。
+
+    只接受 http(s) 的 base_url；模型 ID 只做去空白，不校验存在性——
+    Infistar 模型目录随账户分组变化，写死白名单反而会挡住可用的模型。
+    """
+    config = load_config()
+    current = config.get("infistar") if isinstance(config.get("infistar"), dict) else {}
+    merged = {
+        "enabled": bool(current.get("enabled", False)),
+        "base_url": current.get("base_url") or DEFAULT_INFISTAR_BASE_URL,
+        "api_key": current.get("api_key") or "",
+        "models": dict(current.get("models") or {}),
+    }
+    if base_url is not None:
+        value = base_url.strip().rstrip("/")
+        if value and not value.startswith(("http://", "https://")):
+            raise ValueError("infistar base_url must be http(s)")
+        merged["base_url"] = value or DEFAULT_INFISTAR_BASE_URL
+    if api_key is not None:
+        merged["api_key"] = api_key.strip()
+    if models:
+        for kind, model in models.items():
+            if kind not in ("text", "image", "video"):
+                continue
+            value = (model or "").strip()
+            if value:
+                merged["models"][kind] = value
+    merged["enabled"] = bool(merged["api_key"])
+    config["infistar"] = merged
+    save_config(config)
+    return InfistarLane(**merged)
+
+
+def lane_model(kind: str, lane: Optional[str] = None) -> str:
+    """返回指定档位在某一类型下应使用的模型 ID。
+
+    Args:
+        kind: ``text`` / ``image`` / ``video``。
+        lane: 档位；缺省取当前档位。
+    """
+    lane = lane or get_kind_provider(kind)
+    if lane == LANE_INFISTAR:
+        models = get_infistar_settings().models or {}
+        return (models.get(kind) or INFISTAR_DEFAULT_MODELS.get(kind, "")).strip()
+    settings = load_settings()
+    m = settings.models or {}
+    if kind == "text":
+        return _normalize_text_model(m.get("text"))
+    if kind == "image":
+        return m.get("image") or DEFAULT_IMAGE_MODEL
+    return m.get("video") or DEFAULT_VIDEO_MODEL
+
+
+def mask_secret(value: str, head: int = 3, tail: int = 4) -> str:
+    """把敏感串掩码成 ``sk-***abcd``（空串原样返回）。"""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if len(value) <= head + tail:
+        return "*" * len(value)
+    return f"{value[:head]}***{value[-tail:]}"
+
+
 def _normalize_text_model(model: Optional[str]) -> str:
     """把文本模型归一到可用值。
 
@@ -1306,13 +1639,8 @@ def get_selected_models() -> dict:
         缺省值回退到 Agnes 三个 API 客户端的默认模型；文本模型额外过滤
         已下线 / 非 Chat 兼容的 ID（见 :func:`_normalize_text_model`）。
     """
-    settings = load_settings()
-    m = settings.models or {}
-    return {
-        "text": _normalize_text_model(m.get("text")),
-        "image": m.get("image") or DEFAULT_IMAGE_MODEL,
-        "video": m.get("video") or DEFAULT_VIDEO_MODEL,
-    }
+    # v8.5：三类各自按自己的供应商取模型（文本 / 图像 / 视频可分别走 agnes 或 infistar）。
+    return {kind: lane_model(kind) for kind in MODEL_KINDS}
 
 
 def set_selected_models(text: str = None, image: str = None, video: str = None) -> dict:
@@ -1413,10 +1741,14 @@ def resolve_text_chat() -> dict:
         agnes:   ``{"kind":"agnes","model": <models.text 或 DEFAULT_TEXT_MODEL>}``
         custom:  ``{"kind":"custom","provider":..,"api":..,"base_url":..,"api_key":..,"model":..}``
     """
-    provider = get_selected_text_provider()
     settings = load_settings()
     m = settings.models or {}
     text_model = m.get("text") or DEFAULT_TEXT_MODEL
+    # v8.5：内置供应商选择（agnes / infistar）优先级最高——
+    # Infistar 是内置供应商，走 OpenAI 兼容端点，key 由 chat_providers 取。
+    if uses_infistar("text"):
+        return {"kind": "agnes", "model": text_model}
+    provider = get_selected_text_provider()
     if not provider or provider == PROVIDER_AGNES:
         return {"kind": "agnes", "model": text_model}
     for p in settings.text_providers:
@@ -1750,6 +2082,12 @@ def get_base_url_for_key(key: str) -> str:
     规则与 ``get_api_root_for_key`` 同源（Key 绑定域名优先，未绑定回退全局域名）。
     供各 API 客户端在选中具体 Key 后据此构造请求 URL。
     """
+    # v8.5 兼容入口：按 Key 反查它属于哪个供应商，再给对应 base_url。
+    # 付费调用方请用 get_base_url_for_kind(kind)，避免多类混用时串线。
+    infistar_key = (get_infistar_settings().api_key or "").strip()
+    if infistar_key and key == infistar_key:
+        base = (get_infistar_settings().base_url or DEFAULT_INFISTAR_BASE_URL).strip()
+        return base.rstrip("/")
     return f"{get_api_root_for_key(key)}/v1"
 
 

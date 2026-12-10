@@ -1,7 +1,7 @@
 import { reactive, ref, computed } from 'vue'
 import { appState } from '@/store'
 import * as api from '@/api'
-import { t } from '@/i18n'
+import { t, tf } from '@/i18n'
 import { useToast } from './useToast'
 import { useConfirm } from './useConfirm'
 import { useGa } from './useGa'
@@ -592,6 +592,177 @@ async function addWorkspace(path: string, name: string) {
 }
 
 export function useConfig() {
+
+// ── v8.4：模型档位（Agnes 免费档 / Infistar 付费档）──────────────────────
+//
+// 口径：Infistar 是**第三方付费服务**（需自备 Key、按量计费），Agnes 是基础
+// 免费档；切档不改任务流程、不影响免费档可用性。付费档必须**先测试连通再允许
+// 切换**，避免出现「切过去了但每个请求都 401」的半坏状态。
+const laneActive = computed(() => appState.lane.active)
+const laneInfistarConfigured = computed(() => appState.lane.infistar.configured)
+const laneSwitching = ref(false)
+const laneTestBusy = ref(false)
+const laneTestResult = ref<{ ok: boolean; text: string } | null>(null)
+// 付费档表单（草稿态；保存后才落盘，掩码 Key 不回填明文）
+const laneBaseUrl = ref(appState.lane.infistar.base_url || 'https://infistar.ai/v1')
+const laneApiKey = ref('')
+const laneModelText = ref('')
+const laneModelImage = ref('')
+const laneModelVideo = ref('')
+
+function syncLaneState(payload: any) {
+  if (!payload) return
+  // v8.5：三类各自的供应商选择
+  if (payload.providers) {
+    appState.modelProviders = { text: 'agnes', image: 'agnes', video: 'agnes', ...payload.providers }
+  }
+  const inf = payload.infistar || {}
+  appState.lane.active = (payload.active || 'agnes') as 'agnes' | 'infistar'
+  appState.lane.agnesConfigured = !!payload.agnes?.configured
+  appState.lane.infistar = {
+    configured: !!inf.configured,
+    base_url: inf.base_url || 'https://infistar.ai/v1',
+    base_url_options: inf.base_url_options || ['https://infistar.ai/v1', 'https://infistar.cc/v1'],
+    api_key: inf.api_key || '',
+    models: { ...(inf.models || { text: '', image: '', video: '' }) },
+    presets: { ...(inf.presets || { text: [], image: [], video: [] }) },
+  }
+  laneBaseUrl.value = appState.lane.infistar.base_url
+  laneModelText.value = appState.lane.infistar.models.text || ''
+  laneModelImage.value = appState.lane.infistar.models.image || ''
+  laneModelVideo.value = appState.lane.infistar.models.video || ''
+}
+
+async function loadLane() {
+  try {
+    syncLaneState(await api.getLane())
+  } catch (e) {
+    console.error('load /api/lane failed:', e)
+  }
+}
+
+/** 切档：付费档要求已配置 Key；失败给出可读原因，不静默失败。 */
+async function switchLane(lane: 'agnes' | 'infistar') {
+  if (lane === appState.lane.active) return true
+  if (lane === 'infistar' && !appState.lane.infistar.configured) {
+    showToast(t('laneNeedKey'), 4000)
+    return false
+  }
+  laneSwitching.value = true
+  try {
+    const r = await api.activateLane(lane)
+    if (r.ok) {
+      syncLaneState(r)
+      trackEvent('config_action', { action: 'switch_lane', lane })
+      showToast(lane === 'infistar' ? t('laneSwitchedPaid') : t('laneSwitchedFree'), 3000)
+      // 两档模型目录完全不同，切完重新拉一次，避免下拉残留另一档的模型
+      void syncModels()
+      return true
+    }
+    showToast(r.detail || t('laneSwitchFailed'), 4500)
+    return false
+  } finally {
+    laneSwitching.value = false
+  }
+}
+
+/** 设置某一类型使用的供应商（两步配置的第一步）。 */
+async function setKindProvider(kind: 'text' | 'image' | 'video', provider: string) {
+  try {
+    const r = await api.setModelProvider(kind, provider)
+    if (r.ok) {
+      syncLaneState(r)
+      trackEvent('config_action', { action: 'set_provider', kind, provider })
+      // 供应商变了 → 该类型的模型目录整体换掉，重新拉一次
+      await syncModels()
+      return true
+    }
+    showToast(r.detail || t('providerSwitchFailed'), 4500)
+    return false
+  } catch (e: any) {
+    showToast(e?.message || t('providerSwitchFailed'), 4500)
+    return false
+  }
+}
+
+/** 一键把三类模型全部切回 Agnes 免费档。 */
+async function resetAllToFree() {
+  try {
+    const r = await api.resetToFree()
+    if (r.ok) {
+      syncLaneState(r)
+      trackEvent('config_action', { action: 'reset_all_free' })
+      showToast(t('resetFreeDone'), 3500)
+      // 必须等目录拉回来再落模型 ID，否则下拉短暂为空、输入框被清空
+      await syncModels()
+      if (r.models) appState.models = { ...appState.models, ...r.models }
+      return true
+    }
+    showToast(r.detail || t('resetFreeFailed'), 4500)
+    return false
+  } catch (e: any) {
+    showToast(e?.message || t('resetFreeFailed'), 4500)
+    return false
+  }
+}
+
+/** 只读连通性探测：GET /v1/models，不产生生成费用。 */
+async function testLaneInfistar() {
+  if (!laneApiKey.value.trim() && !appState.lane.infistar.configured) {
+    showToast(t('laneNeedKey'), 3500)
+    return false
+  }
+  laneTestBusy.value = true
+  laneTestResult.value = null
+  try {
+    const r = await api.testInfistarLane({
+      base_url: laneBaseUrl.value,
+      api_key: laneApiKey.value.trim(),
+    })
+    if (r.ok) {
+      const text = tf('laneTestOk', { count: r.model_count || 0 })
+      laneTestResult.value = { ok: true, text }
+      showToast(text, 3500)
+      return true
+    }
+    const detail = r.detail ? `（${r.detail}）` : ''
+    laneTestResult.value = { ok: false, text: `${t('laneTestFail')}${detail}` }
+    showToast(laneTestResult.value.text, 5000)
+    return false
+  } finally {
+    laneTestBusy.value = false
+  }
+}
+
+/** 保存付费档配置；保存成功即视为已接入（可切档）。 */
+async function saveLaneInfistar() {
+  if (!laneApiKey.value.trim() && !appState.lane.infistar.configured) {
+    showToast(t('laneNeedKey'), 3500)
+    return false
+  }
+  try {
+    const r = await api.saveInfistarLane({
+      base_url: laneBaseUrl.value,
+      api_key: laneApiKey.value.trim(),
+      text: laneModelText.value.trim(),
+      image: laneModelImage.value.trim(),
+      video: laneModelVideo.value.trim(),
+    })
+    if (r.ok) {
+      laneApiKey.value = ''
+      syncLaneState(r)
+      trackEvent('config_action', { action: 'save_infistar_lane' })
+      showToast(t('laneSaveOk'), 3500)
+      return true
+    }
+    showToast(r.detail || t('laneSaveFail'), 4500)
+    return false
+  } catch (e: any) {
+    showToast(e?.message || t('laneSaveFail'), 4500)
+    return false
+  }
+}
+
   return {
     apiKeyStatus,
     configLoaded,
@@ -609,6 +780,22 @@ export function useConfig() {
     detectKeyDomains,
     detectingKeys,
     clearApiKey,
+    laneActive,
+    laneInfistarConfigured,
+    laneSwitching,
+    laneTestBusy,
+    laneTestResult,
+    laneBaseUrl,
+    laneApiKey,
+    laneModelText,
+    laneModelImage,
+    laneModelVideo,
+    loadLane,
+    switchLane,
+    setKindProvider,
+    resetAllToFree,
+    testLaneInfistar,
+    saveLaneInfistar,
     modelSyncStatus,
     modelSaveStatus,
     modelErrorMsg,

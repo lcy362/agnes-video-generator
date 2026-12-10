@@ -278,4 +278,24 @@ More projects by the same author:
 - **[FreeShortVideoStudio](https://github.com/lcy362/free-short-video-studio)** — Fully online, in-browser video studio.
 - **[Flint](https://github.com/lcy362/flint)** — Local-first AI skills manager: centralize, tag, deduplicate and deploy your Skills into any agent or project directory. If it helps you, a star is very welcome! ⭐
 
+## 🤝 Sponsor
+
+<a href="https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link">
+  <img src="docs/assets/infistar-banner-bilingual-1600x800.png" alt="Agnes Video Generator × Infistar — one key, up to 99% off: Claude, GPT, Gemini, Grok, DeepSeek & more" width="800">
+</a>
+
+**Agnes Video Generator × Infistar (无限星河AI)**｜低至官方 0.1 折 · Claude, GPT, Gemini, Grok, DeepSeek & more — one key, up to 99% off
+
+- 💥 低至官方 0.1 折，省 99% / Up to 99% off (from 0.1x official pricing)
+- ✅ 100% 官方纯血可验真 / Official upstreams, 100% genuine & verifiable
+- ⚡ 上千线路冗余自动切换 / 1,000+ redundant routes with auto failover
+- 🧩 200+ 模型、16 品牌一个 Key / 200+ models from 16 brands under one key
+- 🏆 100+ 顶级开源项目推荐 / Recommended by 100+ top OSS (up to 100k+ stars)
+- 🎯 一个 Key 搞定文生视频、图生视频与 TTS 旁白 / One key for text-to-video, image-to-video & TTS narration
+- 🎁 Agnes Video Generator 用户[专属链接 / exclusive link](https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link) 注册直接送 ¥5 / Sign up via exclusive link for ¥5 free
+
+> **Infistar 是第三方付费服务**：需要你自备 Infistar 的 API Key，费用由 Infistar 按其标价收取，本站不代收、不加价。**本项目、Agnes 免费档与免费下载完全不受影响**——不用 Infistar 也能正常使用全部功能，免费流程一步都不变。在设置里可以随时在「免费档 · Agnes」与「付费档 · Infistar」之间一键切换，两档的用法完全一致。
+
+> **Infistar is a third-party paid service.** You bring your own Infistar API key and pay Infistar directly at their list price. This project, its free Agnes tier and the free download are **completely unaffected** — you never need an Infistar key to use the tool, and nothing about the free workflow changes. You can switch between the free Agnes tier and the paid Infistar tier at any time in Settings; both work exactly the same way.
+
 **Keywords**: free AI video generator, free AI video, free short video generator, free AI video maker, free AI short video, AI video generator without watermark, text to video AI, image to video AI, Agnes Video, Agnes Video 2.5 Flash, Agnes Video Generator GitHub, open source AI video generator, self-hosted AI video, one-command install, no technical skills needed, zero-install browser workspace, agent skill, no subscription AI video tool, Runway alternative, Pika alternative, AI narration, auto subtitles

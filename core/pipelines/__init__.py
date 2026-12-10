@@ -29,6 +29,24 @@ from core.api.fast_retry import (
     clamp_interval_minutes,
 )
 from core.api.key_manager import get_key_ring, key_fingerprint
+
+def _lane_ring(kind: str = "video"):
+    """按类型取 KeyRing（v8.5）。
+
+    agnes 类走本模块既有的 ``get_key_ring``（既有行为、可被测试打桩），
+    infistar 类走该类型的 KeyRing（只有它自己那把 Key，不参与 Agnes 多 Key 轮换）。
+
+    Args:
+        kind: 缺省 ``video``——本函数只服务于「视频任务按指纹找回 Key」。
+    """
+    from core.config import uses_infistar
+
+    if uses_infistar(kind):
+        from core.api.key_manager import get_kind_key_ring
+
+        return get_kind_key_ring(kind)
+    return get_key_ring()
+
 from core.api.long_task import LONG_TASK_DEFAULT_MINUTES
 from core.async_io import read_text, write_text
 from core.compositor.ffmpeg_tool import probe_duration, resolve_cmd_binary
@@ -971,7 +989,9 @@ class BasePipeline(ABC):
         if not fp:
             return None
         try:
-            for k in get_key_ring().keys:
+            # v8.4：按当前档位在对应的 Key 池里找回（付费档只有它自己那把 Key）；
+            # 免费档保持走本模块的 get_key_ring（既有行为、可被测试打桩）
+            for k in _lane_ring().keys:
                 if self._key_fingerprint(k) == fp:
                     logger.info(
                         "[KeyBind] Task %s: restored submit key for video %s (key_fp=%s)",
