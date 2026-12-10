@@ -16,6 +16,7 @@ from core.api.error_collector import collect_error, collect_error_from_exception
 from core.api.error_taxonomy import classify
 from core.api.key_manager import get_kind_key_ring, key_fingerprint
 
+
 # 兼容层：既有测试/调用方按模块符号 ``get_key_ring`` 打桩，这里绑成
 # 「按类型取 Ring」的包装，保持打桩点不变（v8.5）。
 def get_key_ring(kind: str = "video"):
@@ -32,10 +33,10 @@ from core.config import (
     get_api_key_domains,
     get_api_root_for_key,
     get_base_url_for_key,
-    uses_infistar,
     get_max_ref_images,
     is_v25_video_model,
     normalize_video_size,
+    uses_infistar,
     width_height_to_aspect_ratio,
 )
 from utils.image_normalizer import normalize_reference_path

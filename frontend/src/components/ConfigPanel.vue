@@ -329,7 +329,7 @@ function textModelsForProvider(provider: string): string[] {
 const textModelOptions = computed(() => textModelsForProvider(textProviderComposite.value))
 // v8.5：某类型当前供应商下的候选模型（agnes → 内置缓存；infistar → 精选目录）
 function kindModelOptions(kind: 'text' | 'image' | 'video'): string[] {
-  const provider = appState.modelProviders[kind] || 'agnes'
+  const provider = kindProviderValue(kind)
   if (provider === 'infistar') {
     // 首期精选：Infistar 目录有 200+ 个模型，全量罗列等于让用户没法选。
     // 当前已选值即使不在精选里也要出现在列表首位，否则下拉会显示成空。
@@ -338,17 +338,59 @@ function kindModelOptions(kind: 'text' | 'image' | 'video'): string[] {
     if (current && !presets.includes(current)) presets.unshift(current)
     return presets
   }
-  if (kind === 'text') return textModelsForProvider(textProviderComposite.value)
+  // 文本类支持自定义供应商（v7.0 既有能力）：agnes / infistar 走内置目录，
+  // 其余走该供应商自己的模型缓存。
+  if (kind === 'text') {
+    if (provider === 'agnes') return appState.modelListCache.text || []
+    return appState.providerModelCache[provider] || []
+  }
   return appState.modelListCache[kind] || []
+}
+
+/** 某类型当前生效的供应商 id：内置选择 或 文本的自定义供应商。 */
+function kindProviderValue(kind: 'text' | 'image' | 'video'): string {
+  const builtin = appState.modelProviders[kind] || 'agnes'
+  if (builtin !== 'agnes') return builtin
+  // 文本类：若选了自定义供应商，则以它为准（agnes 仅作兜底）
+  if (kind === 'text') {
+    const custom = appState.models.text_provider || ''
+    if (custom && custom !== 'infistar') return custom
+  }
+  return 'agnes'
 }
 
 // 切换某类型的供应商：落盘后重新拉模型列表，并把该类型模型切到新目录首项
 async function onKindProviderChange(kind: 'text' | 'image' | 'video', provider: string) {
-  const ok = await setKindProvider(kind, provider)
-  if (!ok) return
+  const isBuiltin = provider === 'agnes' || provider === 'infistar'
+  if (kind === 'text' && !isBuiltin) {
+    // 自定义文本供应商（v7.0 既有能力）：写 models.text_provider，
+    // 同时把内置选择复位为 agnes，避免两套字段同时生效。
+    appState.models.text_provider = provider
+    appState.textProviderSelected = provider
+    await setKindProvider('text', 'agnes')
+  } else {
+    const ok = await setKindProvider(kind, provider)
+    if (!ok) return
+    if (kind === 'text') {
+      appState.models.text_provider = ''
+      appState.textProviderSelected = 'agnes'
+    }
+  }
   const options = kindModelOptions(kind)
   if (options.length > 0) appState.models[kind] = options[0]
 }
+
+/** 是否有任意一类在用 Infistar（决定「一键切回免费」按钮是否出现） */
+const anyKindInfistar = computed(() =>
+  (['text', 'image', 'video'] as const).some((k) => appState.modelProviders[k] === 'infistar'),
+)
+
+/** 文本类的自定义供应商（排除内置 agnes / infistar） */
+const customTextProviders = computed(() =>
+  (appState.textProviders || []).filter(
+    (p: any) => !p.builtin && p.provider !== 'agnes' && p.provider !== 'infistar',
+  ),
+)
 
 // 供应商新增表单：拉取候选模型（不落盘）
 async function onFetchProviderModels() {
@@ -514,6 +556,95 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
         </div>
       </div>
       <p class="hint mb-4">{{ t('providerManageHint') }}</p>
+
+      <!-- Infistar：内置付费供应商（与 agnes 并列，配置也在这里） -->
+      <div class="mb-3 rounded border border-rule bg-paper p-3" data-track="infistar_provider">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <p class="text-[12.5px] font-medium text-ink">Infistar</p>
+            <span class="chip chip-success">{{ t('providerBuiltin') }}</span>
+            <span class="chip chip-warning">{{ t('providerPaidTag') }}</span>
+            <span v-if="laneInfistarConfigured" class="chip chip-accent">{{ t('laneConfigured') }}</span>
+          </div>
+          <span class="mono text-[10px] text-muted">{{ laneBaseUrl }}</span>
+        </div>
+
+        <p class="mt-1.5 text-[10.5px] leading-relaxed text-muted">{{ t('infistarCardDesc') }}</p>
+        <p class="mt-1 text-[10.5px] leading-relaxed text-muted">{{ t('infistarCardPrice') }}</p>
+
+        <!-- 三类分别使用：让用户一眼看到哪类在用付费供应商 -->
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+          <span class="text-[10.5px] text-muted">{{ t('infistarInUseLabel') }}</span>
+          <span
+            v-for="kind in (['text', 'image', 'video'] as const)"
+            :key="kind"
+            class="chip"
+            :class="appState.modelProviders[kind] === 'infistar' ? 'chip-warning' : ''"
+          >{{ t(`modelKind_${kind}`) }}</span>
+          <button
+            v-if="anyKindInfistar"
+            class="btn btn-quiet btn-xs text-accent ms-auto whitespace-nowrap"
+            data-track="reset_all_free"
+            @click="resetAllToFree"
+          >{{ t('resetFreeBtn') }}</button>
+        </div>
+
+        <p class="mt-1.5 text-[10px] leading-tight text-muted">
+          {{ t('laneNoKeyYet') }}
+          <a
+            href="https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link"
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            class="text-accent underline underline-offset-2"
+          >{{ t('laneRegister') }}</a>
+        </p>
+
+        <details class="mt-2" :open="!laneInfistarConfigured">
+          <summary class="cursor-pointer text-[10.5px] font-medium text-ink-2">
+            {{ t('laneInfistarSetup') }}
+            <span v-if="laneInfistarConfigured" class="ms-1 text-[10px] text-muted">· {{ t('laneConfigured') }}</span>
+          </summary>
+          <div class="mt-2 space-y-2">
+            <label class="block">
+              <span class="label">{{ t('laneInfistarBase') }}</span>
+              <select
+                :value="laneBaseUrl"
+                class="field mono w-full text-[11px]"
+                :aria-label="t('laneInfistarBase')"
+                @change="laneBaseUrl = ($event.target as HTMLSelectElement).value"
+              >
+                <option
+                  v-for="opt in appState.lane.infistar.base_url_options"
+                  :key="opt"
+                  :value="opt"
+                >{{ opt }}{{ opt === appState.lane.infistar.base_url_options[0] ? ` · ${t('laneDomainDefault')}` : '' }}</option>
+              </select>
+              <p class="mt-1 text-[10px] leading-tight text-muted">{{ t('laneDomainHint') }}</p>
+            </label>
+            <label class="block">
+              <span class="label">{{ t('laneInfistarKey') }}</span>
+              <input
+                v-model="laneApiKey"
+                type="password"
+                class="input mono text-[11px]"
+                :placeholder="appState.lane.infistar.api_key || 'sk-...'"
+                autocomplete="off"
+              />
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button class="btn btn-quiet btn-xs" :disabled="laneTestBusy" @click="testLaneInfistar">
+                {{ laneTestBusy ? t('laneTesting') : t('laneTest') }}
+              </button>
+              <button class="btn btn-primary btn-xs" @click="saveLaneInfistar">{{ t('laneSaveBtn') }}</button>
+              <span
+                v-if="laneTestResult"
+                class="text-[10px]"
+                :class="laneTestResult.ok ? 'text-success' : 'text-danger'"
+              >{{ laneTestResult.text }}</span>
+            </div>
+          </div>
+        </details>
+      </div>
 
       <!-- 供应商列表：agnes（内置）+ 自定义 -->
       <div class="space-y-1.5">
@@ -1035,16 +1166,16 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="label !mb-0">{{ t(`modelKind_${kind}`) }}</label>
             <span
-              v-if="appState.modelProviders[kind] === 'infistar'"
+              v-if="kindProviderValue(kind) === 'infistar'"
               class="chip chip-warning shrink-0"
             >{{ t('providerPaidTag') }}</span>
           </div>
 
-          <!-- ① 供应商 -->
+          <!-- ① 供应商：agnes / Infistar（内置）+ 文本类的自定义供应商 -->
           <div class="mt-1.5">
             <label class="label">{{ t('modelSupplier') }}</label>
             <select
-              :value="appState.modelProviders[kind]"
+              :value="kindProviderValue(kind)"
               class="field w-full"
               :aria-label="t('modelSupplier')"
               @change="onKindProviderChange(kind, ($event.target as HTMLSelectElement).value)"
@@ -1053,7 +1184,18 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
               <option value="infistar" :disabled="!laneInfistarConfigured">
                 {{ t('providerInfistarOption') }}{{ laneInfistarConfigured ? '' : ` · ${t('laneNotConnected')}` }}
               </option>
+              <!-- 文本类：保留既有的自定义供应商（AMD 等），不因本次改造而消失 -->
+              <template v-if="kind === 'text'">
+                <option
+                  v-for="p in customTextProviders"
+                  :key="p.provider"
+                  :value="p.provider"
+                >{{ p.display_name || p.provider }}</option>
+              </template>
             </select>
+            <p v-if="kind === 'text' && customTextProviders.length === 0" class="mt-1 text-[10px] leading-tight text-muted">
+              {{ t('providerAddHintInline') }}
+            </p>
           </div>
 
           <!-- ② 模型：下拉 + 手动填入 -->
@@ -1093,7 +1235,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
 
           <!-- 付费标注：一旦选中 infistar 模型，必须显式提示按量计费 -->
           <p
-            v-if="appState.modelProviders[kind] === 'infistar'"
+            v-if="kindProviderValue(kind) === 'infistar'"
             class="mt-2 rounded border border-warning/30 bg-warning/10 px-2 py-1.5 text-[10.5px] leading-tight text-warning"
           >{{ t('providerPaidHint') }}</p>
         </div>
