@@ -450,3 +450,57 @@ def test_legacy_task_without_binding_falls_back(isolated_config):
     assert av._poll_url_for_style("k", "t", "", av.POLL_STYLE_REST, base_url="").endswith(
         "/videos/t"
     )
+
+
+# ── v8.6：Agnes 自有付费模型必须留在 agnes 分组 ──────────────────────
+
+def test_agnes_paid_model_stays_in_agnes_group(isolated_config):
+    """agnes-video-2.5 是 Agnes 自家的付费模型，不能因为付费就被归到 Infistar。
+
+    它应出现在 agnes 分组的模型目录里（前端再标注「付费」），
+    而不是只在切到 Infistar 供应商时才可见。
+    """
+    from core.config import get_video_model_capabilities
+
+    caps = get_video_model_capabilities()
+    assert caps["agnes-video-2.5"]["price"] == "paid"
+    assert caps["agnes-video-2.5-flash"]["price"] == "free"
+
+    # 接口正常时，agnes 分组的视频目录应同时含免费款与付费款
+    # （接口失败时走兜底列表，兜底只放免费模型——避免推荐可能 4xx 的付费模型）
+    import core.api.agnes_models as models_mod
+
+    fake = {
+        "data": [
+            {"id": "agnes-video-2.5-flash"},
+            {"id": "agnes-video-2.5"},
+            {"id": "agnes-3.0-flash"},
+        ]
+    }
+
+    class _Resp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return fake
+
+    orig_get = models_mod.requests.get
+    models_mod.requests.get = lambda *a, **k: _Resp()
+    try:
+        video = models_mod._fetch_agnes_models("dummy").get("video", [])
+    finally:
+        models_mod.requests.get = orig_get
+
+    assert "agnes-video-2.5" in video
+    assert "agnes-video-2.5-flash" in video
+
+
+def test_agnes_paid_model_not_listed_under_infistar(isolated_config):
+    """切到 Infistar 后，Agnes 的付费模型不出现在 Infistar 目录里（两者是不同供应商）。"""
+    cfg.save_infistar_settings(api_key="sk-test")
+    cfg.set_kind_provider("video", cfg.PROVIDER_INFISTAR)
+
+    from core.config import INFISTAR_MODEL_PRESETS
+
+    assert "agnes-video-2.5" not in INFISTAR_MODEL_PRESETS["video"]

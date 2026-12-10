@@ -359,6 +359,20 @@ function kindProviderValue(kind: 'text' | 'image' | 'video'): string {
   return 'agnes'
 }
 
+/**
+ * 某类型下拉里单个模型的展示文案。
+ *
+ * **Agnes 的付费模型留在 Agnes 分组，只加「付费」标注**（如 agnes-video-2.5），
+ * 不能因为它是付费的就归到 Infistar 分组——两者是不同的供应商，计费也不同。
+ */
+function kindOptionLabel(kind: 'text' | 'image' | 'video', model: string): string {
+  if (kindProviderValue(kind) === 'infistar') {
+    return `${model} · ${t('providerPaidTag')}`
+  }
+  // agnes 分组：沿用既有标注（付费 / 内测），不额外加 Infistar 的标记
+  return modelDisplayLabel(model)
+}
+
 // 切换某类型的供应商：落盘后重新拉模型列表，并把该类型模型切到新目录首项
 async function onKindProviderChange(kind: 'text' | 'image' | 'video', provider: string) {
   const isBuiltin = provider === 'agnes' || provider === 'infistar'
@@ -1212,7 +1226,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
                   {{ appState.models[kind] || t('providerNoModels') }}
                 </option>
                 <option v-for="m in kindModelOptions(kind)" :key="m" :value="m">
-                  {{ m }}{{ appState.modelProviders[kind] === 'infistar' ? ` · ${t('providerPaidTag')}` : '' }}
+                  {{ kindOptionLabel(kind, m) }}
                 </option>
               </select>
               <button
@@ -1229,7 +1243,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
               :aria-label="t('modelManualPlaceholder')"
             />
             <p class="mt-1 text-[10px] leading-tight text-muted">
-              {{ appState.modelProviders[kind] === 'infistar' ? t('modelManualHintPaid') : t('modelManualHint') }}
+              {{ kindProviderValue(kind) === 'infistar' ? t('modelManualHintPaid') : t('modelManualHint') }}
             </p>
           </div>
 
