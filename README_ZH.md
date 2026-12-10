@@ -94,18 +94,19 @@ schema.org 结构化数据，供搜索引擎与 AI 引擎索引。GitHub 不会�
 
 国内镜像：[Gitee](https://gitee.com/sandgrid/agnes-video-generator)。Issue、PR 和 Star 仍在 GitHub。
 
-## 🆕 最新版本 — v8.2.1（2026-11-23）/ v8.2.0（2026-11-19）
+## 🆕 最新版本 — v8.3.0（2026-12-10）
 
-> **重点新功能：针对常见失败场景全面优化，大幅提升视频生成成功率，欢迎体验。** 与[官网重点新功能](https://video.lichuanyang.top/zh/releases)同一口径。
+> **重点新功能：Agnes Video Generator × Infistar——更强的模型变成一键可选项，而工具依然完全免费。** 与[官网重点新功能](https://video.lichuanyang.top/zh/releases)同一口径。
 
-这一版针对最常见的失败场景逐条优化：队列满、Key 不匹配、生成中断、轮询超时都有自动处理路径和人工出口。核心是网页工作台新增的**快速重试模式**——不再靠手动反复点重试碰运气，队列一释放空位就能抢到。
+有用户问过，能不能用即梦、可灵、Vidu、Seedance 这些模型来生成。于是我们与 **Infistar（无限星河AI）** 合作——一个多模型网关，用一把 OpenAI 兼容的 Key 提供这些模型（以及更多）。
 
-- **503 / `video_queue_full` 有了内置解法**：网页工作台连续 2 次繁忙信号后即可开启「快速重试模式」，默认按 30 次/分钟连打 3 分钟，次数与时长都可调。上游 503 不创建任务、不消耗额度、不触发每 Key 限流，所以高频探测既免费也安全。
-- **持续接力，不靠运气**：一轮到期后按设定间隔（默认 5 分钟）自动开下一轮，参数沿用；开启**长任务模式**后改为累计等待预算（默认 60 分钟），预算内不设次数上限，直到成功或手动停止。进度面板实时显示已发次数、剩余时间与预算消耗。
-- **其他常见失败也有出口**：401 会区分「Key 与所连域名不匹配」而不是笼统报错；生成中断可断点续传，已生成的分镜与参考图不会重复提交；失败面板支持一键复制诊断信息并跳转预填的 GitHub Issue。
-- **现在就在网页版体验**：无需安装、无需显卡、无需信用卡，免费 Agnes AI API Key 只存在浏览器本地。**下载版**同样带这些可靠性修复，另外还有阿拉伯语字幕的 HarfBuzz khatt 排版（字母正确连写、从右到左、保留变音符号）、多行高字幕不再越出画面，以及修正后的 API 文档；无 API 变更。
+- **一线模型，一个 Key**：视频（即梦、可灵、Vidu、豆包 Seedance、通义万相、MiniMax）、文本（GPT、Claude、Gemini、DeepSeek、Qwen 等）、图像（GPT Image、Seedream、Qwen Image）——全部走你熟悉的任务类型、按钮和参数。切换供应商只改变模型来自哪里，不改变工具怎么用。
+- **项目专属权益**：[通过专属链接注册](https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link)即送 **¥5** 额度。这份权益绑在你的 Infistar 账户上，不属于本工具——同一把 Key 用在任何其他客户端、脚本或工作流里，享受同样的额度与价格。
+- **按类型一键切换**：文本、图像、视频各自独立选供应商，可以全部保持免费、只把视频交给更强的模型。每类既有精选下拉，也能直接填任意模型 ID；「一键切回免费档」可一次把三类全部退回。
+- **免费依然免费**：Agnes Video Generator 完全免费且开源（MIT）——无订阅、无积分、不按秒计费——免费 Agnes 模型无论你是否使用 Infistar 都照常工作。付费类型始终带角标与计费说明；费用由 Infistar 直接收取，本工具不加价。
+- **网页版同步**：在线工作台采用同一套供应商模型，免费 Key 面板位置不变，Infistar 收在折叠的高级区里，首次使用的用户不会被挡住。
 
-完整清单：**[v8.2.1 发版说明](docs/public/release-notes/release_notes_v8.2.1.md)** · [v8.2.0 发版说明](docs/public/release-notes/release_notes_v8.2.0.md) · [全部发版说明](docs/public/release-notes/)。
+完整清单：**[v8.3.0 发版说明](docs/public/release-notes/release_notes_v8.3.0.md)** · [全部发版说明](docs/public/release-notes/)。
 
 ## 🤖 或者，让 AI Agent 来操作
 

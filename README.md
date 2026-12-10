@@ -94,18 +94,19 @@ schema.org structured data for SEO/GEO indexing. GitHub does not execute this sc
 
 Mainland China mirror: [Gitee](https://gitee.com/sandgrid/agnes-video-generator). Issues, PRs and stars stay on GitHub.
 
-## 🆕 Latest release — v8.2.1 (2026-11-23) / v8.2.0 (2026-11-19)
+## 🆕 Latest release — v8.3.0 (2026-12-10)
 
-> **Featured update: common failure cases fully optimised — a much higher video generation success rate.** Same wording as the [featured update on the website](https://video.lichuanyang.top/en/releases).
+> **Featured update: Agnes Video Generator × Infistar — stronger models become a one-click option, and the tool stays completely free.** Same wording as the [featured update on the website](https://video.lichuanyang.top/en/releases).
 
-This round targets the failure cases people hit most often: a saturated free queue, a mismatched key, interrupted runs and polling timeouts now each have an automatic path and a clear manual exit. At the centre is **Fast retry mode** in the browser workspace — instead of clicking retry and hoping, it claims a slot as soon as the free queue frees one up.
+Some users have asked whether they could generate with models such as Jimeng, Kling, Vidu or Seedance. So we partnered with **Infistar (无限星河AI)**, a multi-model gateway that serves those models — and many more — behind one OpenAI-compatible key.
 
-- **503 / `video_queue_full` has a built-in fix:** Fast retry mode opens after two consecutive busy signals and probes 30 times per minute for 3 minutes by default, with both values adjustable. An upstream 503 creates no task, consumes no quota and triggers no per-key rate limit, so probing faster is free and safe.
-- **Chained, not a lucky click:** when a round ends, the next one starts automatically after the gap (5 min by default) with the same parameters. **Long task mode** runs retries within a total wait budget (60 min by default) with no attempt cap, until success or a manual stop; the progress panel shows attempts sent, time left and budget used.
-- **Other common failures have clear exits too:** 401 distinguishes a key that does not match the domain instead of a generic error; interrupted runs resume from the last checkpoint without resubmitting finished scenes or reference images; the failure panel copies diagnostic info in one click and opens a pre-filled GitHub Issue.
-- **Try it now in the Web Version** — no install, no GPU and no credit card; your free Agnes AI API key stays in browser localStorage. The **Downloadable Version** ships the same reliability fixes, plus HarfBuzz khatt shaping for Arabic subtitles (joined letters, right-to-left, tashkeel preserved), tall subtitles kept inside the frame and corrected API docs. No API changes.
+- **First-class models, one key:** video (Jimeng, Kling, Vidu, Doubao Seedance, Tongyi Wan, MiniMax), text (GPT, Claude, Gemini, DeepSeek, Qwen and more) and image (GPT Image, Seedream, Qwen Image) — all through the same task types, buttons and parameters you already use. Switching providers changes where the model comes from, never how the tool works.
+- **Project-exclusive benefit:** [sign up through the exclusive link](https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link) and receive **¥5 in credit** at sign-up. The benefit belongs to your Infistar account, not to this tool — the same key works in any other client, script or workflow, with the same credit and pricing.
+- **Per model type, one click:** text, image and video each choose their provider independently, so you can keep everything free and put only video on a stronger model. Each type has a curated dropdown plus free-text entry for any model ID. A "switch everything back to free" button reverts all three at once.
+- **Free stays free:** Agnes Video Generator remains completely free and open source (MIT) — no subscription, no credits, no per-second billing — and the free Agnes models keep working whether or not you ever touch Infistar. Paid types are always labelled with a billing notice; Infistar bills you directly and this tool adds no markup.
+- **Same in the Web Version:** the online workspace carries the identical provider model, keeps the free key panel where it was, and tucks Infistar into a collapsed advanced section so first-time users are never blocked.
 
-Full list: **[v8.2.1 release notes](docs/public/release-notes/release_notes_v8.2.1.md)** · [v8.2.0 release notes](docs/public/release-notes/release_notes_v8.2.0.md) · [all release notes](docs/public/release-notes/).
+Full list: **[v8.3.0 release notes](docs/public/release-notes/release_notes_v8.3.0.md)** · [all release notes](docs/public/release-notes/).
 
 ## 🤖 Or Let an AI Agent Drive It
 
