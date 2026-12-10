@@ -1,6 +1,7 @@
 """配置类路由：API Key、模型、水印、域名。"""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -1200,12 +1201,19 @@ async def test_infistar_lane(
     key = (api_key or "").strip() or inf.api_key
     if not key:
         return {"ok": False, "detail": "missing_api_key"}
-    try:
-        resp = requests.get(
+
+    def _probe() -> requests.Response:
+        """同步探测（在线程池中执行，避免阻塞事件循环）。"""
+        return requests.get(
             f"{base}/models",
             headers={"Authorization": f"Bearer {key}"},
             timeout=15,
         )
+
+    try:
+        # S7499：async 路由里不能用同步 HTTP 客户端阻塞事件循环，
+        # 与本文件其它探测端点一致地下沉到线程池。
+        resp = await asyncio.to_thread(_probe)
     except requests.RequestException as e:
         return {"ok": False, "detail": f"network: {type(e).__name__}"}
     if resp.status_code != 200:

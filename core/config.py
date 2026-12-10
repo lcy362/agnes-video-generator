@@ -1421,12 +1421,12 @@ def migrate_legacy_lane() -> bool:
 
 
 def get_kind_provider(kind: str) -> str:
-    """返回某一类型（text / image / video）当前选中的供应商 id。
+    """返回某一类型（text / image / video）当前选中的内置供应商 id。
 
-    读取 ``models.<kind>_provider``；缺省（或非法）回退 :data:`DEFAULT_PROVIDER`。
+    读取 ``models.<kind>_builtin``；缺省（或非法）回退 :data:`DEFAULT_PROVIDER`。
 
-    兼容：v8.4 只有全局 ``active_lane``，没有 per-kind 记录——此时若旧值明确为
-    ``infistar`` 且该供应商可用，三类都按 infistar 解析，避免老配置失效。
+    旧配置的全局 ``active_lane`` 由 :func:`migrate_legacy_lane` 在启动时一次性
+    展开成三类 ``*_builtin`` 记录，因此这里不再需要回退读取全局档位。
     """
     if kind not in MODEL_KINDS:
         raise ValueError(f"unknown model kind: {kind!r}")
@@ -1438,9 +1438,6 @@ def get_kind_provider(kind: str) -> str:
     if raw in PROVIDER_IDS:
         return raw
     return DEFAULT_PROVIDER
-    # 没有任何 per-kind 记录 → 回退旧的全局档位
-    legacy = (settings.active_lane or LANE_AGNES).strip().lower()
-    return LANE_INFISTAR if legacy == LANE_INFISTAR else DEFAULT_PROVIDER
 
 
 def set_kind_provider(kind: str, provider: str) -> str:
