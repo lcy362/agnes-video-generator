@@ -44,6 +44,8 @@ export const appState = reactive({
   apiKeySource: '' as string, // 'env' | 'config' | ''
   // 设置抽屉是否展开（提交前发现未配置 Key 时由 useTaskSubmit 直接拉起）
   settingsOpen: false as boolean,
+  // v8.3.0：任务成功计数（任意类型出片成功 +1），供一次性介绍弹窗监听
+  taskSuccessTick: 0,
   // v6.1 问题反馈：应用版本（诊断信息用，来自 /api/config.app_version）
   appVersion: '' as string,
   workspaces: [] as Workspace[],

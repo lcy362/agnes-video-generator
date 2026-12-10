@@ -913,5 +913,12 @@
   "laneDomainDefault": "default",
   "laneDomainHint": "The global site (.ai) is more reliable overseas; switch to the mainland site (.cc) if your network struggles with it.",
   "infistarInUseLabel": "In use:",
-  "providerAddHintInline": "Want to add your own provider (e.g. AMD Radeon Cloud)? Add it under “01 Provider management”."
+  "providerAddHintInline": "Want to add your own provider (e.g. AMD Radeon Cloud)? Add it under “01 Provider management”.",
+  "infistarIntroTitle": "Stronger video models are now available",
+  "infistarIntroSubtitle": "From Infistar · third-party paid, optional",
+  "infistarIntroBody": "We have partnered with Infistar to add first-tier models beyond Agnes: video — Jimeng, Kling, Vidu, Doubao Seedance, Wan, MiniMax; text — GPT, Claude, Gemini, DeepSeek; image — GPT Image, Seedream, Qwen Image. One key calls them all, with exactly the same workflow as the free tier, and text / image / video each choose independently.",
+  "infistarIntroFree": "The tool itself remains completely free — the free Agnes tier and every existing feature are unaffected, and you can keep using them without an Infistar key. Charges are billed by Infistar at their published prices; this tool does not collect payment or add markup.",
+  "infistarIntroGoSettings": "Open settings",
+  "infistarIntroGoRegister": "Sign up via our link (¥5 credit)",
+  "infistarIntroLater": "Maybe later"
 }

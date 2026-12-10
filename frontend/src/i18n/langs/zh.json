@@ -913,5 +913,12 @@
   "laneDomainDefault": "默认",
   "laneDomainHint": "全球站（.ai）面向海外访问更稳；国内网络不佳时可切到国内站（.cc）。",
   "infistarInUseLabel": "当前使用：",
-  "providerAddHintInline": "想接入自己的供应商（如 AMD Radeon Cloud）？在「01 供应商管理」里新增。"
+  "providerAddHintInline": "想接入自己的供应商（如 AMD Radeon Cloud）？在「01 供应商管理」里新增。",
+  "infistarIntroTitle": "现在支持更强的视频模型了",
+  "infistarIntroSubtitle": "来自 Infistar · 第三方付费，可选",
+  "infistarIntroBody": "我们与 Infistar 合作，新增了 Agnes 之外的一线模型：视频有即梦、可灵、Vidu、豆包 Seedance、通义万相、MiniMax；文本有 GPT、Claude、Gemini、DeepSeek；图像有 GPT Image、Seedream、Qwen Image。一个 Key 全都能调，用法与免费档完全一致，文本 / 图像 / 视频可分别选择。",
+  "infistarIntroFree": "工具本身依然完全免费，Agnes 免费档与所有既有功能不受任何影响；不填 Infistar 的 Key 也能照常用。费用由 Infistar 按其标价收取，本工具不代收、不加价。",
+  "infistarIntroGoSettings": "去设置里看看",
+  "infistarIntroGoRegister": "通过专属链接注册（送 ¥5）",
+  "infistarIntroLater": "以后再说"
 }

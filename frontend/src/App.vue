@@ -22,13 +22,14 @@ import ProgressPage from '@/components/ProgressPage.vue'
 import VoicePickerModal from '@/components/VoicePickerModal.vue'
 import Toast from '@/components/Toast.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
+import InfistarIntroModal from '@/components/InfistarIntroModal.vue'
 import RealNameNoticeModal from '@/components/RealNameNoticeModal.vue'
 import LangSwitcher from '@/components/shared/LangSwitcher.vue'
 import SupportFeedbackPanel from '@/components/shared/SupportFeedbackPanel.vue'
 
 const { themeIcon, themeLabel, cycleTheme } = useTheme()
 const { visible: toastVisible, message: toastMessage, type: toastType } = useToast()
-const { loadModels, renderWorkspaces } = useConfig()
+const { loadModels, renderWorkspaces, laneInfistarConfigured, loadLane } = useConfig()
 const { initVoiceSelector } = useVoice()
 const { loadTaskList, startTaskListTimer, stopTaskListTimer } = useTasks()
 const { parseHash } = useNavigation()
@@ -42,6 +43,16 @@ watch(
   () => appState.view,
   (view) => trackPageView(view),
   { immediate: true },
+)
+
+// ── Infistar 一次性介绍弹窗（v8.3.0）──
+// 任意类型任务首次成功出片后弹一次；已配置 / 已看过 / 主动切过的人都不弹。
+const infistarIntroRef = ref<InstanceType<typeof InfistarIntroModal> | null>(null)
+watch(
+  () => appState.taskSuccessTick,
+  () => {
+    infistarIntroRef.value?.maybeShow(laneInfistarConfigured.value)
+  },
 )
 
 // ── 视图导航（结构重构：顶部标签 → 左侧导航栏）──
@@ -125,6 +136,13 @@ onMounted(async () => {
     }
     if (cfg.agnes_domain) {
       appState.agnesDomain = cfg.agnes_domain
+    }
+    // v8.3.0：供应商状态（Infistar 是否已配置）——一次性介绍弹窗据此判断是否该弹
+    if (cfg.lane) {
+      appState.lane.active = cfg.lane.active || 'agnes'
+      appState.lane.infistar.configured = !!cfg.lane.infistar?.configured
+      appState.lane.infistar.base_url = cfg.lane.infistar?.base_url || appState.lane.infistar.base_url
+      appState.lane.infistar.api_key = cfg.lane.infistar?.api_key || ''
     }
     // v8.0：快速重试全局设置（设置页开关 + 频率；缺失时保持默认关闭）
     if (cfg.fast_retry) {
@@ -404,6 +422,7 @@ async function autoReconnectRunningTask() {
   <!-- Toast / Confirm -->
   <Toast :visible="toastVisible" :message="toastMessage" :type="toastType" />
   <ConfirmModal />
+  <InfistarIntroModal ref="infistarIntroRef" />
 
   <!-- 一次性公告：中国站实名认证提醒（localStorage 记录已读，只弹一次） -->
   <RealNameNoticeModal />

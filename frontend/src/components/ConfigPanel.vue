@@ -218,6 +218,20 @@ async function copyPlatformUrl() {
   }
 }
 
+/**
+ * Infistar 合作位点击（v8.3.0）。
+ *
+ * placement 区分三处落点，用来判断哪一处真的把人带到了注册页：
+ *   config_card  —— 供应商管理里的 Infistar 卡片
+ *   config_setup —— 卡片内「接入 Infistar」折叠区的注册链接
+ *   config_model —— 模型区内的注册链接
+ *
+ * ⚠️ 真正的转化（注册 / 消费）以 Infistar 后台的专属参数统计为准。
+ */
+function trackPartner(placement: string) {
+  trackEvent('partner_click', { partner: 'infistar', placement })
+}
+
 // 模型下拉展示：付费模型 → "名称（付费）"；beta 模型 → "名称（内测）"；其余 → 名称
 function modelDisplayLabel(m: string): string {
   if (isPaidModel(m)) return m + t('modelPaidTag')
@@ -610,6 +624,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
             target="_blank"
             rel="sponsored noopener noreferrer"
             class="text-accent underline underline-offset-2"
+            @click="trackPartner('config_card')"
           >{{ t('laneRegister') }}</a>
         </p>
 
@@ -847,6 +862,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
                     target="_blank"
                     rel="sponsored noopener noreferrer"
                     class="text-accent underline underline-offset-2"
+                    @click="trackPartner('config_setup')"
                   >{{ t('laneRegister') }}</a>
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
@@ -1120,6 +1136,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
             target="_blank"
             rel="sponsored noopener noreferrer"
             class="text-accent underline underline-offset-2"
+            @click="trackPartner('config_card')"
           >{{ t('laneRegister') }}</a>
         </p>
         <details class="mt-2" :open="!laneInfistarConfigured">

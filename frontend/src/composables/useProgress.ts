@@ -401,6 +401,8 @@ async function pollTaskProgress(taskId: string) {
         source: 'progress',
       })
       showResult(state.final_video_file, taskId, state.task_type)
+      // v8.3.0：任意类型任务成功出片后自增，InfistarIntroModal 据此弹一次介绍
+      appState.taskSuccessTick += 1
       progressMessage.value = t('taskComplete')
       clearRetryCount(taskId)
       retryCount.value = 0
