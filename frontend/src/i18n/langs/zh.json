@@ -904,7 +904,7 @@
   "modelHintFreeNote": "三类分别选择：可以让文本用免费档、只让视频走付费档。任何一类切到 Infistar 都不影响其余两类的免费使用。",
   "infistarCardTitle": "Infistar · 付费供应商",
   "infistarCardDesc": "一个 Key 就能调用 Agnes 之外的一线模型：视频有即梦、可灵、Vidu、豆包 Seedance、通义万相、MiniMax；文本有 GPT、Claude、Gemini、DeepSeek；图像有 GPT Image、Seedream、Qwen Image。当你觉得免费档的模型能力不够、又不想换工具时，切到它就能继续用同一套流程出片。",
-  "infistarCardPrice": "按量计费，单价普遍低于官方标价；任务失败全额退回。费用由 Infistar 收取，本工具不代收、不加价。",
+  "infistarCardPrice": "按量计费，费用由 Infistar 按其标价收取；本工具不代收、不加价，也不参与其计费与结算。",
   "resetFreeBtn": "一键切回免费档",
   "resetFreeDone": "已全部切回 Agnes 免费档",
   "resetFreeFailed": "切回失败",

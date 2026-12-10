@@ -904,7 +904,7 @@
   "modelHintFreeNote": "Chosen per type: you can keep text on the free tier and only put video on the paid one. Switching any single type to Infistar never affects the other two.",
   "infistarCardTitle": "Infistar · paid provider",
   "infistarCardDesc": "One key unlocks first-tier models beyond Agnes: video — Jimeng, Kling, Vidu, Doubao Seedance, Wan, MiniMax; text — GPT, Claude, Gemini, DeepSeek; image — GPT Image, Seedream, Qwen Image. When the free tier is not capable enough but you do not want to switch tools, move to it and keep the exact same workflow.",
-  "infistarCardPrice": "Pay per use, generally below official list price; failed tasks are fully refunded. Billed by Infistar — this tool does not collect payment or add markup.",
+  "infistarCardPrice": "Pay per use. Charges are billed by Infistar at their published prices; this tool does not collect payment, add markup, or take part in billing or settlement.",
   "resetFreeBtn": "Switch all back to free",
   "resetFreeDone": "All model types are back on the free Agnes tier",
   "resetFreeFailed": "Failed to switch back",

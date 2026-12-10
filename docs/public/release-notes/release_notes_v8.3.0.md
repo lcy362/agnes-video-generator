@@ -58,7 +58,7 @@ dependencies when `requirements.txt` changes.
   know — switching providers changes *where the model comes from*, never *how the tool works*.
 - **Project-exclusive benefit, everywhere.** Register through the exclusive link
   (<https://www.infistar.cc/register?aff=QKXYFA2A&ref_source=link>) and receive **¥5 in credit** at
-  sign-up. Usage is billed by Infistar at their published prices, and failed tasks are refunded.
+  sign-up. Usage is billed by Infistar at their published prices.
   The benefit is attached to **your Infistar account, not to this tool**: use the same key in any
   other client, script, editor or workflow — coding assistants, chat front-ends, other video
   tools — and the same credit and pricing apply.
