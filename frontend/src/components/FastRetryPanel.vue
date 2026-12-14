@@ -20,6 +20,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t, tf } from '@/i18n'
 import { appState } from '@/store'
 import { useProgress } from '@/composables/useProgress'
+import { isPaidVideoTask } from '@/utils/paidVideo'
 import FeatureTip from '@/components/shared/FeatureTip.vue'
 
 const { fastRetry, setFastRetryMode, longTask, setLongTaskMode } = useProgress()
@@ -49,12 +50,16 @@ onBeforeUnmount(() => {
 
 const cfg = computed(() => fastRetry.value)
 const enabled = computed(() => !!cfg.value?.enabled)
-// 付费视频不展示快速重试。任务快照为准：Infistar 整档，或能力表 price=paid。
-const paidVideo = computed(() => {
-  if (appState.currentTaskLane === 'infistar') return true
-  const model = appState.currentTaskLaneModel
-  return appState.videoCapabilities?.[model]?.price === 'paid'
-})
+// 付费视频不展示快速重试。任务快照为准：Infistar 整档，或所选模型是付费模型。
+// 判定与后端 `fast_retry_suppressed`、设置页 `hideFastRetrySettings` 同一出处
+// （`utils/paidVideo.ts`），避免能力表未加载时两页给出不同结论。
+const paidVideo = computed(() =>
+  isPaidVideoTask(
+    appState.currentTaskLane,
+    appState.currentTaskLaneModel,
+    appState.videoCapabilities,
+  ),
+)
 const visible = computed(() => !paidVideo.value && !!cfg.value && (enabled.value || !!cfg.value.available))
 
 // 后端下发的生效值回填输入框：仅首次同步，避免轮询刷新覆盖用户正在编辑的输入

@@ -1,5 +1,6 @@
 import { appState } from '@/store'
 import { currentLang } from '@/i18n'
+import { isPaidVideoModel } from '@/utils/paidVideo'
 
 // 2.5 系列模型前缀
 const V25_PREFIX = 'agnes-video-2.5'
@@ -92,7 +93,8 @@ export function useVideoModelCaps() {
     if (c && c.price) return c.price === 'paid'
     // 付费档（Infistar）下的目录模型一律付费——否则会被当成免费档的未知模型
     if (isInfistarModelId(model) && isInfistarLane()) return true
-    return model === 'agnes-video-2.5'
+    // 能力表里没有的已知付费模型（兜底名单与进度页共用一处，见 utils/paidVideo.ts）
+    return isPaidVideoModel(model, appState.videoCapabilities)
   }
 
   // 该模型的生成模式选项（[{id, label}]，label 已本地化）
