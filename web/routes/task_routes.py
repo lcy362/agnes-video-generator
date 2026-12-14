@@ -511,7 +511,12 @@ async def set_fast_retry(
         FAST_RETRY_MIN_PER_MINUTE,
         clamp_interval_minutes,
     )
-    from core.config import get_fast_retry_config, get_settings, set_fast_retry_config
+    from core.config import (
+        fast_retry_suppressed,
+        get_fast_retry_config,
+        get_settings,
+        set_fast_retry_config,
+    )
 
     dir_name = helpers.find_dir_name(task_id)
     # 运行中优先复用流水线的 TaskManager：它的 _state 就是流水线正在写的那一份，
@@ -553,6 +558,15 @@ async def set_fast_retry(
     y = int(minutes or settings.agnes_fast_retry_minutes)
     x = max(FAST_RETRY_MIN_PER_MINUTE, min(FAST_RETRY_MAX_PER_MINUTE, x))
     y = max(FAST_RETRY_MIN_MINUTES, min(FAST_RETRY_MAX_MINUTES, y))
+
+    if enabled and fast_retry_suppressed(
+        getattr(state, "lane", "") or "",
+        getattr(state, "lane_model", "") or "",
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=translate("fast_retry.paid_disabled", None),
+        )
 
     if enabled:
         # 只有「连续 2 次忙信号」之后才允许开启（避免对健康任务做高频空转）

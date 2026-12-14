@@ -71,3 +71,7 @@ scripts/_i18n_langswitch.py
 scripts/_i18n_cc.py
 scripts/_i18n_resume.py
 scripts/_i18n_edit.py
+
+# 本地测试临时目录（沙箱内 pytest / 真实 Key 试跑产物）
+.pytest_tmp/
+.tmp_infistar_test/

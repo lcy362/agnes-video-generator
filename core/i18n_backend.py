@@ -460,6 +460,10 @@ CATALOG: Dict[str, Dict[str, str]] = {
         "zh": "当前任务尚未连续遇到队列繁忙，暂不能开启快速重试（连续 2 次 503 后开放）。",
         "en": "Fast retry is not available yet — it unlocks after 2 consecutive queue-busy (503) responses.",
     },
+    "fast_retry.paid_disabled": {
+        "zh": "付费模型按次计费，不提供快速重试。",
+        "en": "Fast retry is unavailable for paid models, which are billed per request.",
+    },
     "fast_retry.invalid_range": {
         "zh": "参数超出范围：每分钟 {xmin}–{xmax} 次，持续 {ymin}–{ymax} 分钟。",
         "en": "Parameters out of range: {xmin}–{xmax} attempts per minute, {ymin}–{ymax} minutes.",

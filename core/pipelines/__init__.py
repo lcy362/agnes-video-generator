@@ -249,8 +249,25 @@ class _PipelineFastRetryHook:
     def decide(self, busy_attempt: int, payload: dict) -> Optional[float]:
         """返回 None = 常规忙轨；返回秒数 = 本跳快速模式间隔。"""
         p = self._pipeline
-        cfg = getattr(getattr(p, "_state", None), "fast_retry", None)
+        state = getattr(p, "_state", None)
+        cfg = getattr(state, "fast_retry", None)
         if cfg is None:
+            return None
+
+        # 付费视频（Infistar 整档，或 Agnes 付费模型）不进入快速重试，
+        # 也不把 available 置上，进度页因此不会出现开关。
+        from core.config import fast_retry_suppressed
+
+        if fast_retry_suppressed(
+            getattr(state, "lane", "") or "",
+            getattr(state, "lane_model", "") or "",
+        ):
+            if cfg.enabled or cfg.available or getattr(cfg, "chain_pending", False):
+                cfg.enabled = False
+                cfg.available = False
+                cfg.chain_pending = False
+                cfg.chain_started_at = ""
+                p._save_fast_retry()
             return None
 
         if not cfg.enabled:

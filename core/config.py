@@ -1653,15 +1653,42 @@ def set_selected_models(text: str = None, image: str = None, video: str = None) 
         保存后的完整模型配置字典
     """
     config = load_config()
-    m = config.get("models", {}) or {}
+    m = dict(config.get("models") or {})
+    infistar_raw = config.get("infistar") if isinstance(config.get("infistar"), dict) else {}
+    inf_models = dict(infistar_raw.get("models") or {})
+    touched_infistar = False
+
+    def _put(kind: str, value: Optional[str]) -> None:
+        """按该类型当前供应商写入对应的模型槽。
+
+        Infistar 的任务读 ``infistar.models``（:func:`lane_model`）。写进
+        ``models.<kind>`` 时，付费档的选择既不会生效，还会盖掉切回 Agnes
+        后要用的免费模型。两边分开存，切供应商时各自的选择都还在。
+        """
+        nonlocal touched_infistar
+        if uses_infistar(kind):
+            chosen = (value or "").strip()
+            if not chosen:
+                return
+            inf_models[kind] = chosen
+            touched_infistar = True
+            return
+        if kind == "text":
+            m["text"] = _normalize_text_model(value)
+        else:
+            m[kind] = value
+
     if text is not None:
-        # 落盘前归一：前端旧缓存 / 手工请求仍可能提交已下线的 2.5 Flash
-        m["text"] = _normalize_text_model(text)
+        _put("text", text)
     if image is not None:
-        m["image"] = image
+        _put("image", image)
     if video is not None:
-        m["video"] = video
+        _put("video", video)
     config["models"] = m
+    if touched_infistar:
+        merged = dict(infistar_raw)
+        merged["models"] = inf_models
+        config["infistar"] = merged
     save_config(config)
     return get_selected_models()
 
@@ -1743,8 +1770,9 @@ def resolve_text_chat() -> dict:
     text_model = m.get("text") or DEFAULT_TEXT_MODEL
     # v8.5：内置供应商选择（agnes / infistar）优先级最高——
     # Infistar 是内置供应商，走 OpenAI 兼容端点，key 由 chat_providers 取。
+    # 模型 ID 必须读 infistar.models（lane_model），不能用 Agnes 槽里的 models.text。
     if uses_infistar("text"):
-        return {"kind": "agnes", "model": text_model}
+        return {"kind": "agnes", "model": lane_model("text")}
     provider = get_selected_text_provider()
     if not provider or provider == PROVIDER_AGNES:
         return {"kind": "agnes", "model": text_model}
@@ -1848,6 +1876,35 @@ VIDEO_25_SIZES = ["720P", "1080P", "1K", "2K"]
 
 # 历史清晰度值兼容：旧任务/旧草稿里的 960P → 官方最接近的 1080P
 VIDEO_LEGACY_SIZE_MAP = {"960P": "1080P", "960p": "1080P"}
+
+
+def fast_retry_suppressed(lane: str = "", model: str = "") -> bool:
+    """付费视频不走快速重试。
+
+    快速重试是为 Agnes 免费队列的 503 设计的连打。付费调用按次计费，
+    同一套连打会把一次生成打成许多次。
+
+    判定：
+
+    - 任务快照 ``lane=infistar``：该任务的视频整档付费；
+    - ``model`` 在能力表里 ``price=paid``（当前即 ``agnes-video-2.5``）；
+    - 没有快照时看当前视频供应商和当前所选视频模型（设置页用）。
+
+    已有快照且不是上述两种情况时，不读当前配置——免费任务跑到一半
+    把供应商改成付费，不应关掉这次任务已经出现的快速重试。
+    """
+    lane_id = (lane or "").strip().lower()
+    model_id = (model or "").strip()
+    if lane_id == PROVIDER_INFISTAR:
+        return True
+    if model_id and (VIDEO_MODEL_CAPABILITIES.get(model_id) or {}).get("price") == "paid":
+        return True
+    if lane_id or model_id:
+        return False
+    if uses_infistar("video"):
+        return True
+    selected = lane_model("video")
+    return (VIDEO_MODEL_CAPABILITIES.get(selected) or {}).get("price") == "paid"
 
 
 def normalize_video_size(size: Optional[str], model: str = "") -> str:
