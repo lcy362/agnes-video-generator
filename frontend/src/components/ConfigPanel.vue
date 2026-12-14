@@ -99,6 +99,10 @@ const {
 
 // v6.2：视频模型能力（选模型阶段差异说明）
 const vmCaps = useVideoModelCaps()
+// 付费视频（Infistar 整档，或 Agnes 付费模型）不提供快速重试：连打会按次计费。
+const hideFastRetrySettings = computed(
+  () => appState.modelProviders.video === 'infistar' || vmCaps.isPaidTag(appState.models.video || ''),
+)
 
 // v8.0：免费档排前，降低免费用户误选付费档的概率（仍保留「付费」标签与提示）
 const sortedVideoModels = computed(() =>
@@ -341,6 +345,14 @@ function textModelsForProvider(provider: string): string[] {
 }
 // 第二级「模型」下拉：依据所选供应商过滤
 const textModelOptions = computed(() => textModelsForProvider(textProviderComposite.value))
+
+/** 当前已选值即使不在目录里也要出现在列表首位，否则下拉会显示成空。 */
+function withCurrentModel(kind: 'text' | 'image' | 'video', list: string[]): string[] {
+  const current = (appState.models[kind] || '').trim()
+  if (!current || list.includes(current)) return list
+  return [current, ...list]
+}
+
 // v8.5：某类型当前供应商下的候选模型（agnes → 内置缓存；infistar → 精选目录）
 function kindModelOptions(kind: 'text' | 'image' | 'video'): string[] {
   const provider = kindProviderValue(kind)
@@ -348,17 +360,15 @@ function kindModelOptions(kind: 'text' | 'image' | 'video'): string[] {
     // 首期精选：Infistar 目录有 200+ 个模型，全量罗列等于让用户没法选。
     // 当前已选值即使不在精选里也要出现在列表首位，否则下拉会显示成空。
     const presets = [...(appState.lane.infistar.presets[kind] || [])]
-    const current = (appState.models[kind] || '').trim()
-    if (current && !presets.includes(current)) presets.unshift(current)
-    return presets
+    return withCurrentModel(kind, presets)
   }
   // 文本类支持自定义供应商（v7.0 既有能力）：agnes / infistar 走内置目录，
   // 其余走该供应商自己的模型缓存。
   if (kind === 'text') {
-    if (provider === 'agnes') return appState.modelListCache.text || []
+    if (provider === 'agnes') return withCurrentModel(kind, appState.modelListCache.text || [])
     return appState.providerModelCache[provider] || []
   }
-  return appState.modelListCache[kind] || []
+  return withCurrentModel(kind, appState.modelListCache[kind] || [])
 }
 
 /** 某类型当前生效的供应商 id：内置选择 或 文本的自定义供应商。 */
@@ -1352,8 +1362,8 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
     </div>
   </div>
 
-  <!-- 快速重试（v8.0：到条件自动开启 + 频率） -->
-  <div class="panel mb-4 overflow-hidden">
+  <!-- 快速重试（v8.0：到条件自动开启 + 频率）。付费视频整段隐藏。 -->
+  <div v-if="!hideFastRetrySettings" class="panel mb-4 overflow-hidden">
     <div
       v-if="collapsed.retry"
       class="panel-head collapse-header cursor-pointer"

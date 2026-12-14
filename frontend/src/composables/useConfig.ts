@@ -175,6 +175,35 @@ const modelSyncStatus = ref<'idle' | 'syncing' | 'ok' | 'error'>('idle')
 const modelSaveStatus = ref<'idle' | 'ok' | 'error'>('idle')
 const modelErrorMsg = ref('')
 
+// 付费档（Infistar）三个模型输入框的镜像值。设置页的「模型」下拉保存后要回填它们，
+// 而 saveModels 在模块级，因此这几个 ref 与对齐函数都放模块级（与 appState 同为准单例）。
+const laneModelText = ref('')
+const laneModelImage = ref('')
+const laneModelVideo = ref('')
+
+/**
+ * 主下拉保存成功后，把付费档三个输入框对齐到刚写入的模型。
+ *
+ * 后端已把 Infistar 的模型写进 ``infistar.models``（Agnes 槽保持不变），
+ * 这里同步前端副本，避免「下拉显示 A、下方输入框仍是 B」。
+ */
+function syncInfistarModelFields() {
+  const providers = appState.modelProviders
+  const infModels = appState.lane.infistar.models
+  if (providers.text === 'infistar' && appState.models.text) {
+    laneModelText.value = appState.models.text
+    infModels.text = appState.models.text
+  }
+  if (providers.image === 'infistar' && appState.models.image) {
+    laneModelImage.value = appState.models.image
+    infModels.image = appState.models.image
+  }
+  if (providers.video === 'infistar' && appState.models.video) {
+    laneModelVideo.value = appState.models.video
+    infModels.video = appState.models.video
+  }
+}
+
 // 2.5-flash 已正式上线（无内测标记）；pro 系列（2.5-pro / 3.0-pro / *-alpha|beta|theta）
 // 为付费模型，这里按「任意 agnes-<版本>-pro*」匹配，新增 pro 变体无需再改代码。
 function isBetaModel(m: string): boolean {
@@ -255,6 +284,7 @@ async function saveModels() {
   try {
     const r = await api.saveModels(appState.models)
     if (r.ok) {
+      syncInfistarModelFields()
       trackEvent('config_action', { action: 'save_models', text_model: appState.models.text })
       modelSaveStatus.value = 'ok'
       setTimeout(() => (modelSaveStatus.value = 'idle'), 2000)
@@ -606,9 +636,6 @@ const laneTestResult = ref<{ ok: boolean; text: string } | null>(null)
 // 付费档表单（草稿态；保存后才落盘，掩码 Key 不回填明文）
 const laneBaseUrl = ref(appState.lane.infistar.base_url || 'https://infistar.ai/v1')
 const laneApiKey = ref('')
-const laneModelText = ref('')
-const laneModelImage = ref('')
-const laneModelVideo = ref('')
 
 function syncLaneState(payload: any) {
   if (!payload) return

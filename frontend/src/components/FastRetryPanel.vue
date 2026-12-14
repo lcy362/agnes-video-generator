@@ -49,7 +49,13 @@ onBeforeUnmount(() => {
 
 const cfg = computed(() => fastRetry.value)
 const enabled = computed(() => !!cfg.value?.enabled)
-const visible = computed(() => !!cfg.value && (enabled.value || !!cfg.value.available))
+// 付费视频不展示快速重试。任务快照为准：Infistar 整档，或能力表 price=paid。
+const paidVideo = computed(() => {
+  if (appState.currentTaskLane === 'infistar') return true
+  const model = appState.currentTaskLaneModel
+  return appState.videoCapabilities?.[model]?.price === 'paid'
+})
+const visible = computed(() => !paidVideo.value && !!cfg.value && (enabled.value || !!cfg.value.available))
 
 // 后端下发的生效值回填输入框：仅首次同步，避免轮询刷新覆盖用户正在编辑的输入
 let paramsSynced = false
@@ -191,10 +197,14 @@ const TIP_STORAGE_KEY = 'wb_tip_retry_modes_seen'
 const tipOpen = ref(false)
 let tipChecked = false
 
-const tipSteps = computed(() => [
-  { title: t('featureTip.retryTitle'), body: t('featureTip.retryBody') },
-  { title: t('featureTip.longTaskTitle'), body: t('featureTip.longTaskBody') },
-])
+const tipSteps = computed(() => {
+  const steps = []
+  if (!paidVideo.value) {
+    steps.push({ title: t('featureTip.retryTitle'), body: t('featureTip.retryBody') })
+  }
+  steps.push({ title: t('featureTip.longTaskTitle'), body: t('featureTip.longTaskBody') })
+  return steps
+})
 
 // 面板真正出现（有任务在跑且已拿到状态）才弹，避免在空白区域弹空气泡
 const tipAnchorVisible = computed(() => visible.value || ltVisible.value)

@@ -126,8 +126,11 @@ const maxRefAudios = computed(() => vmCaps.maxRefAudios(currentVideoModel.value)
 // 免费档排前面、付费档靠后：降低免费用户误选付费档的概率（仍保留显式标注与二次确认）
 const videoModelOptions = computed(() => {
   const list = [...(appState.modelListCache.video || [])]
-  // 模型列表尚未加载时至少让当前模型可选，避免下拉为空
-  if (!list.length && currentVideoModel.value) list.push(currentVideoModel.value)
+  // 模型列表尚未加载 / 用户在设置页或下方输入框填了目录里没有的 ID 时，
+  // 当前模型也必须出现在选项里，否则下拉没有匹配项会显示空白。
+  if (currentVideoModel.value && !list.includes(currentVideoModel.value)) {
+    list.unshift(currentVideoModel.value)
+  }
   return list.sort((a, b) => Number(vmCaps.isPaidTag(a)) - Number(vmCaps.isPaidTag(b)))
 })
 
@@ -284,6 +287,24 @@ async function onVideoModelChange(e: Event) {
   const model = (e.target as HTMLSelectElement).value
   if (!model) return
   appState.models.video = model
+  trackEvent('config_action', { action: 'select_video_model', video_model: model })
+  await saveModels()
+}
+
+// 直接填模型 ID（v8.6）：下拉是精选目录，用户想用的模型可能不在其中。
+// 与设置页的「手动填入」写同一份 appState.models.video，改完即保存。
+async function onVideoModelIdChange(e: Event) {
+  const el = e.target as HTMLInputElement
+  const model = el.value.trim()
+  // 清空不当作「切模型」：保持原值把输入框回填，避免把已选模型弄丢
+  if (!model) {
+    el.value = currentVideoModel.value
+    return
+  }
+  if (model === currentVideoModel.value) return
+  appState.models.video = model
+  el.value = model
+  paidConfirmed.value = false
   trackEvent('config_action', { action: 'select_video_model', video_model: model })
   await saveModels()
 }
@@ -466,6 +487,17 @@ async function submitImage() {
                 {{ m }} · {{ vmCaps.isPaidTag(m) ? t('simplePaidBadge') : t('simpleFreeBadge') }}{{ vmCaps.isAdapted(m) ? '' : ' ⚠' }}
               </option>
             </select>
+            <!-- 与设置页同一入口语义：目录里没有想要的模型时，直接填 ID -->
+            <input
+              :value="currentVideoModel"
+              class="input mono mt-1.5 w-full text-[11px]"
+              :placeholder="t('modelManualPlaceholder')"
+              :aria-label="t('modelManualPlaceholder')"
+              @change="onVideoModelIdChange"
+            />
+            <p class="mt-1 text-[10px] leading-tight text-muted">
+              {{ isInfistarVideo ? t('modelManualHintPaid') : t('modelManualHint') }}
+            </p>
             <!-- 付费档醒目提示：不要让免费用户误选（付费档下引导语不同：不是换模型，而是换档位） -->
             <p v-if="isPaidModel" class="mt-2 text-[11.5px] font-medium text-warning">{{ isInfistarVideo ? t('lanePaidDesc') : t('simplePaidNotice') }}</p>
             <p v-if="!vmCaps.isAdapted(currentVideoModel)" class="mt-2 text-[11.5px] text-warning">{{ t('vmUnadaptedHint') }}</p>
