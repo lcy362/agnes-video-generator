@@ -1530,6 +1530,7 @@ class AgnesVideoAPI:
         first_frame: Optional[str] = None,
         last_frame: Optional[str] = None,
         reference_audio_urls: Optional[List[str]] = None,
+        resolution: Optional[str] = None,
         **kwargs,
     ) -> str:
         # v8.4：付费档（Infistar）走该网关的文档口径（duration / resolution /
@@ -1547,6 +1548,7 @@ class AgnesVideoAPI:
                 first_frame=first_frame,
                 last_frame=last_frame,
                 reference_audio_urls=reference_audio_urls,
+                resolution=resolution,
                 **kwargs,
             )
         # 2.5 系列为标准协议（v6.2）：mode / seconds / size / aspect_ratio。
@@ -1605,15 +1607,31 @@ class AgnesVideoAPI:
         first_frame: Optional[str] = None,
         last_frame: Optional[str] = None,
         reference_audio_urls: Optional[List[str]] = None,
+        resolution: Optional[str] = None,
         **kwargs,
     ) -> str:
-        """按 Infistar 文档提交视频任务，返回任务 id。"""
+        """按 Infistar 文档提交视频任务，返回任务 id。
+
+        ``resolution`` 来自用户输入（简单视频表单的「分辨率」输入框），原样透传
+        给上游。**不能**再只按 width/height 推 720p/1080p：实测各模型口径并不
+        统一（``wan3.0-video`` 只有 480p、``MiniMax-H3`` 无 720p 但有 768p/
+        1080p、``wan2.7-t2v`` 要求 ``1920*1080`` 像素串），写死枚举会让这些模型
+        全部 422。未提供时才回落到旧的按短边推导逻辑。
+        """
+        requested = (resolution or kwargs.get("video_size") or "").strip()
+        # 只做长度/空白清洗，不改写取值；旧任务/直接调用可能带 Agnes 的 720P/1080P
+        if requested:
+            requested = " ".join(requested.split())[:32]
+            requested = {"720P": "720p", "1080P": "1080p"}.get(requested, requested)
+        # 分辨率按**短边**判定：竖屏 720×1280 属 720p，不能拿高取 1080p
+        resolved = requested or (
+            "1080p" if min(width or 0, height or 0) >= 1080 else "720p"
+        )
         payload: dict = {
             "model": self.model,
             "prompt": prompt,
             "duration": max(1, int(duration or 5)),
-            # 分辨率按**短边**判定：竖屏 720×1280 属 720p，不能拿高取 1080p
-            "resolution": "1080p" if min(width or 0, height or 0) >= 1080 else "720p",
+            "resolution": resolved,
             "ratio": self._width_height_to_aspect_ratio(width, height),
         }
         if seed is not None:

@@ -956,6 +956,15 @@ CATALOG: Dict[str, Dict[str, str]] = {
         "zh": "duration 必须为 {options} 之一，当前: {current}",
         "en": "duration must be one of {options}, got: {current}",
     },
+    # v8.6：Infistar 视频时长/分辨率是各模型自由口径，只做范围与长度兜底
+    "validation.duration_freeform_range": {
+        "zh": "duration 需为 {min}-{max} 秒之间的整数",
+        "en": "duration must be an integer between {min} and {max} seconds",
+    },
+    "validation.resolution_too_long": {
+        "zh": "resolution 最多 {max} 个字符",
+        "en": "resolution must be at most {max} characters",
+    },
     "validation.prompt_too_long": {
         "zh": "prompt 最多 5000 字符",
         "en": "prompt must be at most 5000 characters",

@@ -109,7 +109,10 @@ imageDraft.autoSave(image, (v) => ({
 // ── 按所选视频模型动态派生选项 ──
 const currentVideoModel = computed(() => appState.models.video || '')
 const isV25 = computed(() => vmCaps.isV25Model(currentVideoModel.value))
-const isPaidModel = computed(() => vmCaps.isPaidTag(currentVideoModel.value))
+// v8.6：视频走 Infistar 时，各模型的时长/分辨率口径不统一（720p / 480p /
+// 768p / 2k / 1920*1080…），表单改为自由输入，不再套 2.5 的枚举。
+const isInfistarVideo = computed(() => appState.modelProviders.video === 'infistar')
+const isPaidModel = computed(() => vmCaps.isPaidTag(currentVideoModel.value) || isInfistarVideo.value)
 const modeOptions = computed(() => vmCaps.modeOptions(currentVideoModel.value))
 const durationOptions = computed(() => vmCaps.durationOptions(currentVideoModel.value))
 const ratioOptions = computed(() => vmCaps.ratioOptions(currentVideoModel.value))
@@ -152,9 +155,13 @@ const presetSummary = computed(() => {
     vmCaps.capsOf(currentVideoModel.value).label || currentVideoModel.value,
     modeLabel.value,
     `${video.duration}s`,
-    isV25.value ? `${video.ratio}（${ratioOrientation(video.ratio)}）` : video.resolution,
   ]
-  if (isV25.value && sizeOptions.value.length > 1) parts.push(video.size)
+  if (isInfistarVideo.value) {
+    parts.push(`${video.ratio}（${ratioOrientation(video.ratio)}）`, video.size)
+  } else {
+    parts.push(isV25.value ? `${video.ratio}（${ratioOrientation(video.ratio)}）` : video.resolution)
+    if (isV25.value && sizeOptions.value.length > 1) parts.push(video.size)
+  }
   parts.push(isPaidModel.value ? t('simplePaidBadge') : t('simpleFreeBadge'))
   return parts.filter(Boolean).join(' · ')
 })
@@ -187,7 +194,7 @@ watch(
       video.mode = ms.some((x) => x.id === mapped) ? mapped : ms[0].id
     }
     const ds = durationOptions.value
-    if (ds.length && !ds.includes(Number(video.duration))) {
+    if (!isInfistarVideo.value && ds.length && !ds.includes(Number(video.duration))) {
       video.duration = String(ds[0])
     }
     if (isV25.value) {
@@ -199,6 +206,19 @@ watch(
         video.size = sizeOptions.value[0]
       }
     }
+  },
+  { immediate: true },
+)
+
+// v8.6：切到 Infistar 视频档时，默认分辨率用该网关的写法（小写 720p），
+// 避免把 Agnes 的 720P 直接透传给口径不同的上游。
+watch(
+  isInfistarVideo,
+  (paid) => {
+    paidConfirmed.value = false
+    if (!paid) return
+    if (!video.size.trim() || video.size === '720P') video.size = '720p'
+    if (!Number(video.duration)) video.duration = '5'
   },
   { immediate: true },
 )
@@ -230,12 +250,12 @@ function removeAudioUrl(index: number) {
   if (!video.audioUrls.length) video.audioUrls.push('')
 }
 
-/** 恢复到官方推荐预设（免费档 / 5s / 16:9 / 720P / 文生视频）。 */
+/** 恢复到官方推荐预设（免费档 / 5s / 16:9 / 720P / 文生视频；付费档 720p 自由输入）。 */
 function resetPreset() {
   video.mode = isV25.value ? 'text' : 't2v'
-  video.duration = preset.value.duration
+  video.duration = isInfistarVideo.value ? '5' : preset.value.duration
   video.ratio = preset.value.ratio
-  video.size = preset.value.size
+  video.size = isInfistarVideo.value ? '720p' : preset.value.size
   video.seed = ''
   video.negative = ''
   video.system = ''
@@ -302,12 +322,13 @@ async function submitSimple() {
       // 2.5 系列模式映射：text→t2v / reference→i2v / keyframe→keyframes
       form.append('mode', isV25.value ? MODE_V25_TO_API[video.mode] || 't2v' : video.mode)
       form.append('duration', video.duration)
-      if (isV25.value) {
-        // 2.5 系列：比例 → 基准像素 + 清晰度档位
+      if (isV25.value || isInfistarVideo.value) {
+        // 比例 → 基准像素（Infistar 用于推导 ratio；2.5 系列同时用于比例）
         const [w, h] = vmCaps.ratioToWH(video.ratio, currentVideoModel.value)
         form.append('video_width', String(w))
         form.append('video_height', String(h))
-        form.append('video_size', video.size)
+        // Infistar 的分辨率是自由文本，原样提交，由上游按模型判定
+        form.append('video_size', isInfistarVideo.value ? (video.size.trim() || '720p') : video.size)
       } else {
         const res = parseResolution(video.resolution)
         form.append('video_width', String(res.width))
@@ -335,7 +356,9 @@ async function submitSimple() {
       mode: isV25.value ? MODE_V25_TO_API[video.mode] || 't2v' : video.mode,
       mode_ui: video.mode,
       duration: video.duration,
-      resolution: isV25.value ? video.ratio + '/' + video.size : video.resolution,
+      resolution: isV25.value || isInfistarVideo.value
+        ? video.ratio + '/' + video.size
+        : video.resolution,
       video_model: currentVideoModel.value,
       paid_model: isPaidModel.value,
       execution_mode: 'auto',
@@ -443,8 +466,8 @@ async function submitImage() {
                 {{ m }} · {{ vmCaps.isPaidTag(m) ? t('simplePaidBadge') : t('simpleFreeBadge') }}{{ vmCaps.isAdapted(m) ? '' : ' ⚠' }}
               </option>
             </select>
-            <!-- 付费档醒目提示：不要让免费用户误选 -->
-            <p v-if="isPaidModel" class="mt-2 text-[11.5px] font-medium text-warning">{{ t('simplePaidNotice') }}</p>
+            <!-- 付费档醒目提示：不要让免费用户误选（付费档下引导语不同：不是换模型，而是换档位） -->
+            <p v-if="isPaidModel" class="mt-2 text-[11.5px] font-medium text-warning">{{ isInfistarVideo ? t('lanePaidDesc') : t('simplePaidNotice') }}</p>
             <p v-if="!vmCaps.isAdapted(currentVideoModel)" class="mt-2 text-[11.5px] text-warning">{{ t('vmUnadaptedHint') }}</p>
             <p class="hint mt-2">{{ vmCaps.descOf(currentVideoModel) }}</p>
             <p v-if="vmCaps.priceText(currentVideoModel)" class="mt-1 text-[11.5px]" :class="isPaidModel ? 'text-warning' : 'text-success'">
@@ -462,12 +485,27 @@ async function submitImage() {
             </div>
             <div>
               <label class="label">{{ t('duration') }}</label>
-              <select v-model="video.duration" class="field">
+              <input
+                v-if="isInfistarVideo"
+                v-model="video.duration"
+                type="number"
+                min="1"
+                max="60"
+                step="1"
+                class="field"
+              />
+              <select v-else v-model="video.duration" class="field">
                 <option v-for="d in durationOptions" :key="d" :value="String(d)">{{ d }}s</option>
               </select>
             </div>
-            <!-- 分辨率：2.5 系列 比例 + 清晰度；旧模型像素档 -->
-            <div v-if="!isV25">
+            <!-- 分辨率：Infistar 各模型口径不同，用自由输入；2.5 系列 比例 + 清晰度；旧模型像素档 -->
+            <div v-if="isInfistarVideo">
+              <label class="label">{{ t('vmRatioLabel') }} <span class="opacity-70">({{ t('vmRatioHint') }})</span></label>
+              <select v-model="video.ratio" class="field">
+                <option v-for="r in ratioOptions" :key="r" :value="r">{{ ratioOptionLabel(r) }}</option>
+              </select>
+            </div>
+            <div v-else-if="!isV25">
               <label class="label">{{ t('resolution') }}</label>
               <select v-model="video.resolution" class="field">
                 <option v-for="opt in pixelOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
@@ -487,6 +525,16 @@ async function submitImage() {
                 </select>
               </div>
             </template>
+          </div>
+
+          <!-- Infistar 分辨率自由输入：填该模型实际支持的档位（上游逐模型判定） -->
+          <div v-if="isInfistarVideo">
+            <label class="label">{{ t('resolution') }}</label>
+            <input
+              v-model="video.size"
+              class="field"
+              placeholder="720p / 1080p / 480p / 768p / 2k / 1920*1080"
+            />
           </div>
 
           <!-- 2.5 系列竖屏（9:16）上游画面旋转缺陷提示 -->

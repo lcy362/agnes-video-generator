@@ -1999,8 +1999,16 @@ SIMPLE_DEFAULT_PRESET = {
 
 
 def get_simple_default_preset() -> dict:
-    """返回简单视频一键预设（副本，避免调用方就地修改全局常量）。"""
-    return dict(SIMPLE_DEFAULT_PRESET)
+    """返回简单视频一键预设（副本，避免调用方就地修改全局常量）。
+
+    v8.6：视频走 Infistar 时，模型/分辨率随之切换——该档各模型口径不同，
+    默认给最通用的 ``720p``，由用户在表单里改成模型实际支持的档位。
+    """
+    preset = dict(SIMPLE_DEFAULT_PRESET)
+    if uses_infistar("video"):
+        preset["model"] = get_selected_models()["video"] or preset["model"]
+        preset["video_size"] = "720p"
+    return preset
 
 
 # ═══════════════════════════════════════════════════

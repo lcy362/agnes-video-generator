@@ -160,6 +160,9 @@ class SimpleVideoPipeline(BasePipeline):
             seed=self._state.seed,
             negative_prompt=self._state.negative_prompt,
             video_size=getattr(self._state, "video_size", None) or "720P",
+            # v8.6：Infistar 档的分辨率是自由文本（720p / 480p / 768p /
+            # 1920*1080…），按 state.video_size 原样透传；Agnes 档忽略该参数。
+            resolution=getattr(self._state, "video_size", None) or None,
             first_frame=first_frame or None,
             last_frame=last_frame or None,
             reference_audio_urls=audio_urls or None,

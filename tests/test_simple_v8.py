@@ -47,6 +47,18 @@ class TestPreset:
         p["duration"] = 99
         assert SIMPLE_DEFAULT_PRESET["duration"] == 5
 
+    def test_infistar_preset_uses_freeform_defaults(self, monkeypatch):
+        """v8.6：视频走 Infistar 时，预设切到该档模型与 720p 自由输入。"""
+        import core.config as config_mod
+
+        monkeypatch.setattr(config_mod, "uses_infistar", lambda kind: kind == "video")
+        monkeypatch.setattr(
+            config_mod, "get_selected_models", lambda: {"video": "happywan"},
+        )
+        p = get_simple_default_preset()
+        assert p["model"] == "happywan"
+        assert p["video_size"] == "720p"
+
     def test_normalize_video_size(self):
         assert normalize_video_size(None) == "720P"
         assert normalize_video_size("960P", "agnes-video-2.5") == "1080P"
@@ -183,6 +195,37 @@ async def test_paid_model_keeps_requested_size(monkeypatch):
     monkeypatch.setattr(inst, "_submit_with_retry", fake_submit)
     await inst.submit_video(prompt="x", video_size="960P")  # 历史值
     assert captured["size"] == "1080P"
+
+
+@pytest.mark.asyncio
+async def test_infistar_forwards_freeform_resolution(monkeypatch):
+    """v8.6：Infistar 分辨率按用户输入原样透传，不再只推导 720p/1080p。"""
+    import core.api.agnes_video as av
+
+    monkeypatch.setattr(av, "uses_infistar", lambda kind: kind == "video")
+    inst = AgnesVideoAPI(api_key="k", model="wan2.7-t2v")
+    captured = {}
+
+    async def fake_submit(payload, desc, cb):
+        captured.update(payload)
+        return "vid"
+
+    monkeypatch.setattr(inst, "_submit_with_retry", fake_submit)
+    await inst.submit_video(
+        prompt="x", duration=2, width=1920, height=1080,
+        resolution=" 1920*1080 ",
+    )
+    assert captured["resolution"] == "1920*1080"
+    assert captured["duration"] == 2
+    assert captured["ratio"] == "16:9"
+    # 旧调用方（只传 video_size）同样可用
+    captured.clear()
+    await inst.submit_video(prompt="x", video_size="480p")
+    assert captured["resolution"] == "480p"
+    # 未提供时保持旧的按短边推导
+    captured.clear()
+    await inst.submit_video(prompt="x", width=1280, height=720, resolution="")
+    assert captured["resolution"] == "720p"
 
 
 # ═══════════════════════════════════════════════
@@ -325,6 +368,46 @@ def test_flash_size_is_normalized(client, env):
     )
     assert resp.status_code == 200
     assert env["state"].video_size == "720P"
+
+
+def test_agnes_duration_enum_still_enforced(client, env):
+    """免费档仍只接受 4–12 秒枚举，避免回归。"""
+    resp = client.post(
+        "/api/tasks/simple",
+        data={"prompt": "p", "duration": "2"},
+    )
+    assert resp.status_code == 422
+
+
+def test_infistar_freeform_duration_and_resolution(client, env, monkeypatch):
+    """v8.6：Infistar 档放开时长枚举，分辨率按输入原样保存。"""
+    monkeypatch.setattr(task_creation_routes, "uses_infistar", lambda kind: kind == "video")
+    monkeypatch.setattr(
+        task_creation_routes, "get_selected_models",
+        lambda: {"text": "t", "image": "i", "video": "happywan"},
+    )
+    resp = client.post(
+        "/api/tasks/simple",
+        data={"prompt": "p", "duration": "2", "video_size": "768p"},
+    )
+    assert resp.status_code == 200
+    assert env["state"].duration == 2
+    assert env["state"].video_size == "768p"
+
+
+def test_infistar_duration_range_and_resolution_length(client, env, monkeypatch):
+    """Infistar 只做范围/长度兜底，非法值 422。"""
+    monkeypatch.setattr(task_creation_routes, "uses_infistar", lambda kind: kind == "video")
+    monkeypatch.setattr(
+        task_creation_routes, "get_selected_models",
+        lambda: {"text": "t", "image": "i", "video": "happywan"},
+    )
+    assert client.post(
+        "/api/tasks/simple", data={"prompt": "p", "duration": "0"},
+    ).status_code == 422
+    assert client.post(
+        "/api/tasks/simple", data={"prompt": "p", "video_size": "x" * 33},
+    ).status_code == 422
 
 
 # ── v8.1：参考图上限单源 + 截断留痕 ──

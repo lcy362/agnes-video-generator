@@ -23,6 +23,7 @@ from core.config import (
     get_selected_models,
     get_video_model_capabilities,
     normalize_video_size,
+    uses_infistar,
 )
 from core.i18n_backend import get_current_lang, translate
 from core.path_security import safe_join
@@ -395,15 +396,30 @@ class _SimpleTaskExtras:
         self.video_size = video_size
 
 
-def _validate_simple_params(mode: str, duration: int, prompt: str) -> None:
-    """校验简单视频的模式 / 时长 / prompt 长度，非法时抛 422。"""
+def _validate_simple_params(
+    mode: str, duration: int, prompt: str, *, infistar_video: bool = False,
+) -> None:
+    """校验简单视频的模式 / 时长 / prompt 长度，非法时抛 422。
+
+    Infistar 各视频模型的时长/分辨率口径与 Agnes 2.5 完全不同（例如 happywan
+    最短 2 秒、wan3.0-video 只有 480p 线路），所以付费档不套 2.5 的 4–12 秒枚举，
+    只做「正整数 + 合理上界」兜底，具体可用值交给上游判定并由错误面板透出。
+    """
     if mode not in _SIMPLE_VALID_MODES:
         raise HTTPException(
             status_code=422,
             detail=translate("validation.mode_invalid", None, options=_SIMPLE_VALID_MODES, current=mode),
         )
-    # v6.2：2.5 系列（当前唯一在线的视频模型）时长档位为 4–12 秒
-    if duration not in VIDEO_25_DURATIONS:
+    if infistar_video:
+        if duration < 1 or duration > 60:
+            raise HTTPException(
+                status_code=422,
+                detail=translate(
+                    "validation.duration_freeform_range", None, min=1, max=60,
+                ),
+            )
+    # v6.2：2.5 系列（免费档唯一在线的视频模型）时长档位为 4–12 秒
+    elif duration not in VIDEO_25_DURATIONS:
         raise HTTPException(
             status_code=422,
             detail=translate(
@@ -416,6 +432,29 @@ def _validate_simple_params(mode: str, duration: int, prompt: str) -> None:
             status_code=422,
             detail=translate("validation.prompt_too_long", None),
         )
+
+
+_INFISTAR_RESOLUTION_MAX_LEN = 32
+
+
+def _normalize_infistar_resolution(raw: Optional[str]) -> str:
+    """清洗 Infistar 的自由分辨率输入（只去空白/限长，不套 Agnes 枚举）。
+
+    上游各模型支持的档位不同（720p / 480p / 768p / 1080p / 2k / 1920*1080…），
+    写死白名单必然误杀；空值给默认 ``720p``，其余原样透传，由上游判定。
+    """
+    value = " ".join((raw or "").split())
+    if not value:
+        return "720p"
+    if len(value) > _INFISTAR_RESOLUTION_MAX_LEN:
+        raise HTTPException(
+            status_code=422,
+            detail=translate(
+                "validation.resolution_too_long", None,
+                max=_INFISTAR_RESOLUTION_MAX_LEN,
+            ),
+        )
+    return value
 
 
 def _split_audio_urls(raw: str) -> List[str]:
@@ -531,7 +570,11 @@ async def create_simple_task(
     if not api_key:
         raise HTTPException(status_code=400, detail=api_key_missing_msg())
 
-    _validate_simple_params(mode, duration, prompt)
+    # v8.6：视频走 Infistar 时，时长/分辨率是模型各自的自由口径，不套 2.5 枚举。
+    infistar_video = uses_infistar("video")
+    _validate_simple_params(
+        mode, duration, prompt, infistar_video=infistar_video,
+    )
 
     video_model = get_selected_models()["video"]
     ref_files, audio_urls = _resolve_simple_media(
@@ -547,8 +590,12 @@ async def create_simple_task(
             detail=translate("validation.mode_media_conflict", None),
         )
 
-    # 清晰度归一到官方枚举（旧 960P → 1080P；flash 强制 720P）
-    video_size = normalize_video_size(extras.video_size, video_model)
+    # 分辨率：Agnes 档归一到官方枚举（旧 960P → 1080P；flash 强制 720P）；
+    # Infistar 档原样接受用户输入（720p / 480p / 768p / 1920*1080…）。
+    if infistar_video:
+        video_size = _normalize_infistar_resolution(extras.video_size)
+    else:
+        video_size = normalize_video_size(extras.video_size, video_model)
 
     task_id = uuid.uuid4().hex[:12]
     dir_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{task_id}"
