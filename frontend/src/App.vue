@@ -139,6 +139,14 @@ onMounted(async () => {
     }
     // v8.3.0：供应商状态（Infistar 是否已配置）——一次性介绍弹窗据此判断是否该弹
     if (cfg.lane) {
+      // v8.6：三类各自的供应商。权威来源是 /api/lane，这里先用 /api/config 的同源
+      // 字段落定，避免首屏在 /api/lane 返回前把付费档（Infistar）的模型当成
+      // 免费档的未知模型——那会让模型列表整份显示「免费」，且时长/分辨率回落枚举。
+      if (cfg.lane.providers) {
+        appState.modelProviders = {
+          text: 'agnes', image: 'agnes', video: 'agnes', ...cfg.lane.providers,
+        }
+      }
       appState.lane.active = cfg.lane.active || 'agnes'
       appState.lane.infistar.configured = !!cfg.lane.infistar?.configured
       appState.lane.infistar.base_url = cfg.lane.infistar?.base_url || appState.lane.infistar.base_url

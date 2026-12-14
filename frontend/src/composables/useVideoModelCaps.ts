@@ -43,6 +43,20 @@ function isV25(model: string): boolean {
   return typeof model === 'string' && model.startsWith(V25_PREFIX)
 }
 
+// v8.6：当前视频档位是否为 Infistar（付费档）。
+// Infistar 的模型不进 VIDEO_MODEL_CAPABILITIES——各家时长/分辨率口径不统一，
+// 能力表无从收敛，参数由表单自由输入。因此「付费/免费」不能只看模型 id：
+// 否则用户在付费档里看到的整份目录都会被标成「免费」（Agnes 侧模型 id 一律以
+// `agnes-` 开头，其余即 Infistar 目录里的模型）。
+function isInfistarLane(): boolean {
+  return appState.modelProviders?.video === 'infistar'
+}
+
+/** 非 Agnes 命名的模型视为 Infistar 目录里的模型。 */
+function isInfistarModelId(model: string): boolean {
+  return typeof model === 'string' && model.length > 0 && !model.startsWith('agnes-')
+}
+
 // 取能力元数据中的双语文本（按当前语言，缺省回退 en/zh/原值）
 function L(obj: { zh?: string; en?: string } | string | undefined, fallback = ''): string {
   if (!obj) return fallback
@@ -63,17 +77,21 @@ export function useVideoModelCaps() {
   // v7.0 U8：该模型是否有本地能力元数据（无 = 当前版本未适配）。
   // 能力表随发版硬编码，旧版本会「模型可见但档位不能用」，必须显式提示而非
   // 静默按 v2.0 像素协议提交（详见 plans/v7.0/upstream_error_handling_plan.md §4）。
-  const isAdapted = (model: string): boolean => !!capsOf(model).label
+  // Infistar 档例外：它本来就不靠能力表（时长/分辨率自由输入），不属于「未适配」。
+  const isAdapted = (model: string): boolean =>
+    !!capsOf(model).label || (isInfistarLane() && isInfistarModelId(model))
 
-  // 价格标签（付费/免费/限时免费）
+  // 价格标签（付费/免费/限时免费）；无 price_text 的模型不展示这一行（档位标签已说明）
   function priceText(model: string): string {
     const c = capsOf(model)
-    return c.price_text ? L(c.price_text, '') : isPaidTag(model) ? 'Paid' : ''
+    return c.price_text ? L(c.price_text, '') : ''
   }
 
   function isPaidTag(model: string): boolean {
     const c = capsOf(model)
     if (c && c.price) return c.price === 'paid'
+    // 付费档（Infistar）下的目录模型一律付费——否则会被当成免费档的未知模型
+    if (isInfistarModelId(model) && isInfistarLane()) return true
     return model === 'agnes-video-2.5'
   }
 
