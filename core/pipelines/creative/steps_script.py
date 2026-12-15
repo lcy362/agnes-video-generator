@@ -403,11 +403,16 @@ class ScriptStepsMixin:
         if self._state.step_script == StepStatus.COMPLETED:
             script_path = self._state.script_file
             if os.path.exists(script_path):
-                logger.info("[Pipeline] Step script: SKIP (already completed, file exists)")
                 scenes = json.loads(await read_text(script_path))
-                if self._state.scene_count == len(scenes):
+                # issue #160：空分镜不能算「已完成」。此前 scene_count==0 与空数组
+                # 相等，续传每次都判定一致直接跳过，导致空剧本被永久复用、
+                # 最终在拼接阶段报 "No videos to concatenate"。
+                if isinstance(scenes, list) and scenes and self._state.scene_count == len(scenes):
+                    logger.info("[Pipeline] Step script: SKIP (already completed, file exists)")
                     return scenes
-                logger.warning("[Pipeline] Step script: scene count mismatch, re-running")
+                logger.warning(
+                    "[Pipeline] Step script: empty script or scene count mismatch, re-running"
+                )
             else:
                 logger.warning("[Pipeline] Step script: marked completed but file missing, re-running")
 
@@ -419,6 +424,11 @@ class ScriptStepsMixin:
             self._state.scene_count,
             self._state.scene_durations,
         )
+
+        # issue #160：模型偶尔返回 {"scenes": []} / 缺少 scenes 键。空分镜必须
+        # 在本步骤失败，否则会一路空跑到拼接，报错信息完全指错方向。
+        if not isinstance(scenes, list) or not scenes:
+            raise RuntimeError(self._t("error.script_no_scenes"))
 
         script_path = os.path.join(self.working_dir, "script.json")
         await write_text(script_path, json.dumps(scenes, ensure_ascii=False, indent=2))

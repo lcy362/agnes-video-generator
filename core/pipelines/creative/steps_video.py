@@ -122,7 +122,15 @@ class VideoStepsMixin:
 
         Returns:
             Ordered list of video file paths.
+
+        Raises:
+            RuntimeError: ``scenes`` 为空（上游剧本未产出分镜）。issue #160：
+                此前空列表会「零场景全流程通过、在拼接阶段才报 No videos」，
+                这里提前按 UI 语言报错，并避免把 video_gen 标成已完成。
         """
+        if not scenes:
+            raise RuntimeError(self._t("error.video_no_scenes"))
+
         if self._is_external():
             # v7.6 外部素材模式：分镜视频由外部工具（即梦）产出、经 videos 检查点
             # 导入（PRD 检查点产物矩阵中 videos 的「本项目产物」为「—」）。

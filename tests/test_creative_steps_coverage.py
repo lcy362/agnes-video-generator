@@ -345,6 +345,27 @@ class TestScriptStepsScript:
         pipe._state.scene_count = 2
         assert len(asyncio.run(pipe._step_script("story"))) == 2
 
+    def test_empty_stored_script_reruns(self, tmp_path):
+        """issue #160：script.json 为 [] 时不能当作已完成跳过。"""
+        pipe = _make_pipeline(tmp_path)
+        script_file = _write(tmp_path, "script.json", "[]")
+        pipe._state.step_script = StepStatus.COMPLETED
+        pipe._state.script_file = script_file
+        pipe._state.scene_count = 0
+        pipe.screenwriter.write_script.return_value = ["s0"]
+        scenes = asyncio.run(pipe._step_script("story"))
+        assert scenes == ["s0"]
+        pipe.screenwriter.write_script.assert_called_once()
+
+    def test_empty_script_raises_at_script_step(self, tmp_path):
+        """issue #160：模型返回空分镜时在剧本步骤报错，而不是空跑到拼接。"""
+        pipe = _make_pipeline(tmp_path)
+        pipe.screenwriter.write_script.return_value = []
+        with pytest.raises(RuntimeError) as exc:
+            asyncio.run(pipe._step_script("story"))
+        assert "剧本" in str(exc.value)
+        assert not os.path.exists(os.path.join(str(tmp_path), "script.json"))
+
     def test_scene_count_mismatch_reruns(self, tmp_path):
         pipe = _make_pipeline(tmp_path)
         script_file = _write(tmp_path, "script.json", json.dumps([{}]))
@@ -807,6 +828,13 @@ class TestStepConcatenate:
         asyncio.run(pipe._step_concatenate(["a.mp4"]))
         assert concat.concat_videos.called
 
+    def test_empty_video_list_raises_readable_error(self, tmp_path):
+        """issue #160：空片段列表在合成步骤给出可读报错（本地化文案）。"""
+        pipe = _make_pipeline(tmp_path)
+        with pytest.raises(RuntimeError) as exc:
+            asyncio.run(pipe._step_concatenate([]))
+        assert "视频片段" in str(exc.value)
+
 
 # ======================================================================
 # steps_frames.py — module helpers & FramesStepsMixin
@@ -1131,6 +1159,14 @@ class TestStepGenerateVideosDispatch:
         res = asyncio.run(pipe._step_generate_videos(["s0", "s1"], "ref", [], {}))
         assert res is not None
         assert pipe._state.step_video_generation == StepStatus.COMPLETED
+
+    def test_empty_scenes_raises(self, tmp_path):
+        """issue #160：空分镜不能「零场景通过」并标成已完成。"""
+        pipe = _make_pipeline(tmp_path, chaining_mode="keyframes")
+        with pytest.raises(RuntimeError) as exc:
+            asyncio.run(pipe._step_generate_videos([], "ref", [], {}))
+        assert "分镜" in str(exc.value)
+        assert pipe._state.step_video_generation != StepStatus.COMPLETED
 
 
 class TestIndependentScenes:

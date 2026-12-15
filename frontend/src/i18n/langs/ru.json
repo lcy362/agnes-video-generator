@@ -637,6 +637,7 @@
   "fbRepFailedStep": "Неудачный шаг",
   "fbRepRetryCount": "Количество повторов",
   "fbRepConfigs": "Ключевые настройки",
+  "fbRepModels": "Модели",
   "fbRepEnv": "Окружение",
   "fbRepUiLang": "Язык интерфейса",
   "fbRepUnknown": "unknown",

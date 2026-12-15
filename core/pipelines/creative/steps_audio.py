@@ -469,6 +469,11 @@ class AudioStepsMixin:
             )
             return final_video_path
 
+        # issue #160：空列表改在进入合成就报可读错误（原实现由 compositor 抛
+        # "No videos to concatenate"，用户看不出是「根本没有分镜视频」）。
+        if not all_video_paths:
+            raise RuntimeError(self._t("error.concat_no_videos"))
+
         await self._emit("concatenate", "running", self._t("progress.creative_audio.concat_running"), _PROGRESS_CONCAT_START)
 
         has_audio = self._state.audio_config.enabled

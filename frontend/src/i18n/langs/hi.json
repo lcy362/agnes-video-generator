@@ -637,6 +637,7 @@
   "fbRepFailedStep": "विफल चरण",
   "fbRepRetryCount": "पुनः प्रयास की संख्या",
   "fbRepConfigs": "मुख्य कॉन्फ़िगरेशन",
+  "fbRepModels": "मॉडल",
   "fbRepEnv": "परिवेश",
   "fbRepUiLang": "इंटरफ़ेस भाषा",
   "fbRepUnknown": "unknown",

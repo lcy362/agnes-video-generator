@@ -87,6 +87,7 @@ class TaskManager:
             models = get_selected_models()
             providers = {kind: get_kind_provider(kind) for kind in MODEL_KINDS}
             self._state.providers = providers
+            self._state.models = dict(models)
             # 兼容旧字段：任务主类型是视频/图片时取对应供应商
             primary = "image" if str(getattr(self._state, "task_type", "")) == "image" else "video"
             self._state.lane = providers.get(primary, "")

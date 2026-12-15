@@ -637,6 +637,7 @@
   "fbRepFailedStep": "Paso fallido",
   "fbRepRetryCount": "Número de reintentos",
   "fbRepConfigs": "Configuraciones clave",
+  "fbRepModels": "Modelos",
   "fbRepEnv": "Entorno",
   "fbRepUiLang": "Idioma de la interfaz",
   "fbRepUnknown": "unknown",

@@ -637,6 +637,7 @@
   "fbRepFailedStep": "Langkah Gagal",
   "fbRepRetryCount": "Jumlah Percobaan",
   "fbRepConfigs": "Konfigurasi Utama",
+  "fbRepModels": "Model",
   "fbRepEnv": "Lingkungan",
   "fbRepUiLang": "Bahasa Antarmuka",
   "fbRepUnknown": "unknown",

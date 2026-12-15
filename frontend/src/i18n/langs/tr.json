@@ -637,6 +637,7 @@
   "fbRepFailedStep": "Başarısız Adım",
   "fbRepRetryCount": "Yeniden Deneme Sayısı",
   "fbRepConfigs": "Temel Yapılandırmalar",
+  "fbRepModels": "Modeller",
   "fbRepEnv": "Ortam",
   "fbRepUiLang": "Arayüz Dili",
   "fbRepUnknown": "unknown",

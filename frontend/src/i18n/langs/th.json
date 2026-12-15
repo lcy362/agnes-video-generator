@@ -637,6 +637,7 @@
   "fbRepFailedStep": "ขั้นตอนที่ล้มเหลว",
   "fbRepRetryCount": "จำนวนครั้งที่ลองใหม่",
   "fbRepConfigs": "การตั้งค่าหลัก",
+  "fbRepModels": "โมเดล",
   "fbRepEnv": "สภาพแวดล้อม",
   "fbRepUiLang": "ภาษาอินเทอร์เฟซ",
   "fbRepUnknown": "unknown",

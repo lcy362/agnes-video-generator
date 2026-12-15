@@ -1254,6 +1254,23 @@ CATALOG: Dict[str, Dict[str, str]] = {
         "en": "The image uploaded for scene {scene_index} could not be decoded — it may not be a valid image file (or it is truncated/corrupted). Please replace it with a PNG/JPG image that opens normally, then retry.",
     },
 
+    # ── 空分镜守卫（issue #160）：LLM 未产出任何场景时必须在此步骤报错 ──
+    # 此前剧本返回空数组仍被写成 script.json 并标记 COMPLETED，续传又因
+    # scene_count==len(scenes)==0 判定「一致」反复跳过，最终拖到拼接阶段才抛
+    # "No videos to concatenate"，用户完全看不出根因。
+    "error.script_no_scenes": {
+        "zh": "剧本生成失败：模型没有返回任何可用的分镜（返回为空）。请重试；若反复出现，请换一个更具体的创意描述或更换文本模型。",
+        "en": "Script generation failed: the model returned no usable scenes (empty result). Please retry; if it keeps happening, use a more specific idea or switch the text model.",
+    },
+    "error.video_no_scenes": {
+        "zh": "没有可生成视频的分镜（分镜列表为空），已中止而不是空跑。请从「剧本」步骤重新生成后再试。",
+        "en": "There are no scenes to generate videos for (the scene list is empty). Aborted instead of running empty — please regenerate from the Script step and retry.",
+    },
+    "error.concat_no_videos": {
+        "zh": "没有可拼接的视频片段（分镜视频为空）。请确认分镜视频已生成成功后再重试。",
+        "en": "There are no video clips to concatenate (the scene video list is empty). Please make sure the scene videos were generated successfully, then retry.",
+    },
+
 }
 
 

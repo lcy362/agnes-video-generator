@@ -637,6 +637,7 @@
   "fbRepFailedStep": "失敗したステップ",
   "fbRepRetryCount": "再試行回数",
   "fbRepConfigs": "主要な設定",
+  "fbRepModels": "モデル",
   "fbRepEnv": "環境",
   "fbRepUiLang": "表示言語",
   "fbRepUnknown": "unknown",

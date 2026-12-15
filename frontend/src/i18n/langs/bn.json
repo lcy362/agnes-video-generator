@@ -637,6 +637,7 @@
   "fbRepFailedStep": "ব্যর্থ ধাপ",
   "fbRepRetryCount": "পুনঃচেষ্টার সংখ্যা",
   "fbRepConfigs": "মূল কনফিগারেশন",
+  "fbRepModels": "মডেল",
   "fbRepEnv": "পরিবেশ",
   "fbRepUiLang": "ইন্টারফেস ভাষা",
   "fbRepUnknown": "unknown",

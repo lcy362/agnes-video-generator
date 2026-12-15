@@ -455,6 +455,25 @@ class TestWriteScript:
         monkeypatch.setattr(sw, "_chat_json", lambda s, u: {"scenes": []})
         assert sw.write_script("故事", user_requirement="2个场景") == []
 
+    def test_empty_scenes_retried_once(self, monkeypatch):
+        """issue #160：模型漏掉 scenes 键 / 返回空数组时重问一次。"""
+        sw = Screenwriter(api_key="", language="zh")
+        calls = []
+
+        def _fake(s, u):
+            calls.append(1)
+            return {"scenes": []} if len(calls) == 1 else {"scenes": ["重试后"]}
+
+        monkeypatch.setattr(sw, "_chat_json", _fake)
+        assert sw.write_script("故事", scene_count=1) == ["重试后"]
+        assert len(calls) == 2
+
+    def test_missing_scenes_key_retried_once(self, monkeypatch):
+        sw = Screenwriter(api_key="", language="zh")
+        answers = iter([{}, {"scenes": ["A"]}])
+        monkeypatch.setattr(sw, "_chat_json", lambda s, u: next(answers))
+        assert sw.write_script("故事", scene_count=1) == ["A"]
+
     def test_writes_scenes_default(self, monkeypatch):
         sw = Screenwriter(api_key="", language="zh")
         monkeypatch.setattr(sw, "_chat_json", lambda s, u: {"scenes": ["X"]})

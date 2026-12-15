@@ -160,15 +160,39 @@ const CONFIG_FIELDS: Record<string, { field: string; label: string; fmt?: (v: an
 const taskInputs = computed(() => INPUT_FIELDS[appState.currentTaskType] || [])
 const taskConfigs = computed(() => CONFIG_FIELDS[appState.currentTaskType] || [])
 
+// v8.6：诊断报告里的模型行（任务创建时的快照，历史任务为空则不输出）。
+// 供应商也一并带上——401/域名类报错先要看「这单走的是 agnes 还是 infistar」。
+const MODELS_LABELS: { kind: string; label: string }[] = [
+  { kind: 'text', label: 'modelTagText' },
+  { kind: 'image', label: 'modelTagImage' },
+  { kind: 'video', label: 'modelTagVideo' },
+]
+const feedbackModels = computed(() => {
+  const snap = taskInfo.value?.models
+  if (!snap || typeof snap !== 'object') return null
+  const providers = taskInfo.value?.providers || {}
+  const parts = MODELS_LABELS
+    .map(({ kind, label }) => {
+      const model = snap[kind]
+      if (!model) return null
+      const provider = providers[kind] ? ` (${providers[kind]})` : ''
+      return `${t(label)}: ${model}${provider}`
+    })
+    .filter((s): s is string => !!s)
+  return parts.length ? `${t('fbRepModels')}: ${parts.join(' / ')}` : null
+})
+
 // v6.1 问题反馈：诊断报告用的关键配置字符串列表（复用 taskConfigs 展示逻辑）
-const feedbackConfigs = computed(() =>
-  taskConfigs.value
+const feedbackConfigs = computed(() => {
+  const list = taskConfigs.value
     .map((c) => {
       const v = c.fmt ? c.fmt(taskInfo.value?.[c.field]) : taskInfo.value?.[c.field]
       return v ? `${t(c.label)}: ${v}` : null
     })
-    .filter((s): s is string => !!s),
-)
+    .filter((s): s is string => !!s)
+  if (feedbackModels.value) list.push(feedbackModels.value)
+  return list
+})
 
 // v6.1 问题反馈：错误是否为确定性故障（命中则切换引导文案 + 弱化重试按钮）
 // v6.4.8：本机网络/域名解析故障单列一类，引导是「查 DNS/代理」，不套参数类文案

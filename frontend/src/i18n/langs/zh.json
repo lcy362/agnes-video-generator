@@ -682,6 +682,7 @@
   "fbRepFailedStep": "失败环节",
   "fbRepRetryCount": "已重试次数",
   "fbRepConfigs": "关键配置",
+  "fbRepModels": "模型",
   "fbRepEnv": "环境",
   "fbRepUiLang": "界面语言",
   "fbRepUnknown": "未知",

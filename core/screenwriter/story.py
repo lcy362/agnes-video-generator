@@ -425,7 +425,18 @@ language that focuses on what the camera sees and how it feels.
 """
         logger.info("[Screenwriter] Writing script (visual prompts for video generation)...")
         result = self._chat_json(system_prompt, user_prompt)
-        scenes = result.get("scenes", [])
+        scenes = result.get("scenes", []) if isinstance(result, dict) else []
+        if not isinstance(scenes, list):
+            scenes = []
+        # issue #160：模型偶尔返回 {"scenes": []} 或漏掉 scenes 键。空结果再问一次
+        # （一次额外 chat 调用远低于后面整条视频流水线的浪费），仍为空则交给
+        # 流水线按 UI 语言报「剧本生成失败」。
+        if not scenes:
+            logger.warning("[Screenwriter] Script returned no scenes, retrying once...")
+            result = self._chat_json(system_prompt, user_prompt)
+            scenes = result.get("scenes", []) if isinstance(result, dict) else []
+            if not isinstance(scenes, list):
+                scenes = []
         logger.info(f"[Screenwriter] Script written: {len(scenes)} scenes")
         return scenes
 

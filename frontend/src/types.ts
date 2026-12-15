@@ -103,6 +103,9 @@ export interface TaskListItem {
   // v8.4 档位快照（历史任务为空）
   lane?: string
   lane_model?: string
+  // v8.5/v8.6 逐类供应商与模型快照（历史任务为空）
+  providers?: Record<string, string>
+  models?: Record<string, string>
 }
 
 export interface StepDef {

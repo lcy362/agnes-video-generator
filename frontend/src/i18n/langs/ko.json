@@ -637,6 +637,7 @@
   "fbRepFailedStep": "실패한 단계",
   "fbRepRetryCount": "재시도 횟수",
   "fbRepConfigs": "주요 설정",
+  "fbRepModels": "모델",
   "fbRepEnv": "환경",
   "fbRepUiLang": "인터페이스 언어",
   "fbRepUnknown": "unknown",

@@ -289,6 +289,9 @@ def test_task_lane_snapshot(isolated_config, monkeypatch):
     tm.create(state)
     assert state.lane == cfg.LANE_INFISTAR
     assert state.lane_model == "jimeng-video-3.0"
+    # v8.6：三类模型快照（诊断报告标注「这一单用了哪些模型」）
+    assert state.models == cfg.get_selected_models()
+    assert state.models["video"] == "jimeng-video-3.0"
 
 
 def test_task_lane_snapshot_keeps_existing(isolated_config, monkeypatch):

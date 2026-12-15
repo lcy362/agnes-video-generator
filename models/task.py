@@ -298,6 +298,10 @@ class BaseTaskState(BaseModel):
     lane_model: str = ""
     # v8.5：三类各自可能走不同供应商，逐类快照（历史任务为空 → 前端按未标注处理）
     providers: dict = Field(default_factory=dict)
+    # v8.6：三类实际使用的模型快照（{"text": ..., "image": ..., "video": ...}）。
+    # 与 lane/providers 同批写入，供进度页与「诊断信息」报告标注「这一单用了哪些模型」；
+    # 历史任务为空 dict（不回填当前选择，否则会把后来切换的模型标到旧任务上）。
+    models: dict = Field(default_factory=dict)
 
     current_step: str = ""        # 当前步骤 key，如 "story"、"video_gen"
     current_status: str = ""      # "running" | "completed" | "failed"
