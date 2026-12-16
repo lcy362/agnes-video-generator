@@ -921,5 +921,9 @@
   "infistarIntroFree": "工具本身依然完全免费，Agnes 免费档与所有既有功能不受任何影响；不填 Infistar 的 Key 也能照常用。费用由 Infistar 按其标价收取，本工具不代收、不加价。",
   "infistarIntroGoSettings": "去设置里看看",
   "infistarIntroGoRegister": "通过专属链接注册（送 ¥5）",
-  "infistarIntroLater": "以后再说"
+  "infistarIntroLater": "以后再说",
+  "whatsNew.title": "更新动态",
+  "whatsNew.subtitle": "本项目与官网的近期重点更新",
+  "whatsNew.kindProject": "项目",
+  "whatsNew.kindSite": "官网"
 }

@@ -12,6 +12,7 @@ import CheckpointDetail from './CheckpointDetail.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import FastRetryPanel from './FastRetryPanel.vue'
 import SupportFeedbackPanel from '@/components/shared/SupportFeedbackPanel.vue'
+import WhatsNewEntry from '@/components/shared/WhatsNewEntry.vue'
 import { isDeterministicError, isLocalNetworkError } from '@/utils/feedback'
 
 const {
@@ -440,6 +441,7 @@ onUnmounted(() => {
               <a href="https://video.lichuanyang.top/learn" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"learn"}' class="text-muted transition-colors hover:text-ink-2">{{ t('appScenarios') }}</a>
               <a href="https://video.lichuanyang.top/zh/guides/free-ai-tools" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"free_ai_tools"}' class="text-muted transition-colors hover:text-ink-2">{{ t('agentMoreTools') }}</a>
               <a href="https://github.com/lcy362/flint" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"flint"}' class="text-muted transition-colors hover:text-ink-2">{{ t('flintLinkLabel') }}</a>
+              <WhatsNewEntry />
               <a href="https://github.com/lcy362/agnes-video-generator" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"github"}' class="text-muted transition-colors hover:text-ink-2">GitHub</a>
             </div>
           </footer>

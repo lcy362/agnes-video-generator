@@ -921,5 +921,9 @@
   "infistarIntroFree": "The tool itself remains completely free — the free Agnes tier and every existing feature are unaffected, and you can keep using them without an Infistar key. Charges are billed by Infistar at their published prices; this tool does not collect payment or add markup.",
   "infistarIntroGoSettings": "Open settings",
   "infistarIntroGoRegister": "Sign up via our link (¥5 credit)",
-  "infistarIntroLater": "Maybe later"
+  "infistarIntroLater": "Maybe later",
+  "whatsNew.title": "What's New",
+  "whatsNew.subtitle": "Recent highlights from this project and the official site",
+  "whatsNew.kindProject": "Project",
+  "whatsNew.kindSite": "Website"
 }

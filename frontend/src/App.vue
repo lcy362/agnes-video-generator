@@ -26,6 +26,7 @@ import InfistarIntroModal from '@/components/InfistarIntroModal.vue'
 import RealNameNoticeModal from '@/components/RealNameNoticeModal.vue'
 import LangSwitcher from '@/components/shared/LangSwitcher.vue'
 import SupportFeedbackPanel from '@/components/shared/SupportFeedbackPanel.vue'
+import WhatsNewEntry from '@/components/shared/WhatsNewEntry.vue'
 
 const { themeIcon, themeLabel, cycleTheme } = useTheme()
 const { visible: toastVisible, message: toastMessage, type: toastType } = useToast()
@@ -369,6 +370,7 @@ async function autoReconnectRunningTask() {
             <a href="https://video.lichuanyang.top/api-docs" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"api_docs"}' class="text-muted transition-colors hover:text-ink-2">{{ t('apiDocs') }}</a>
             <a href="https://video.lichuanyang.top/learn" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"learn"}' class="text-muted transition-colors hover:text-ink-2">{{ t('appScenarios') }}</a>
             <a href="https://github.com/lcy362/flint" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"flint"}' class="text-muted transition-colors hover:text-ink-2">{{ t('flintLinkLabel') }}</a>
+            <WhatsNewEntry />
             <a href="https://github.com/lcy362/agnes-video-generator" target="_blank" rel="noopener" data-track="outbound_link" data-track-params='{"link":"github"}' class="text-muted transition-colors hover:text-ink-2">GitHub</a>
           </div>
           <!-- v7.0 U8：暴露应用版本，便于判断「模型档位未适配是否因版本过旧」 -->

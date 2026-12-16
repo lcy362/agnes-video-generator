@@ -34,6 +34,9 @@
 >   - 前端共享组件 `frontend/src/components/shared/RefImagesInput.vue`；上传单文件上限 `AGNES_UPLOAD_MAX_MB`（默认 10）；单测 `tests/test_ref_slots.py`，回归 `docs/dev/regression_test_plan.md` §十八 `MR*`
 > - 重试开关首次引导（v8.5）：`docs/plans/v8.5/feature_tip_PRD.md`（进度页重试面板首次出现时两步气泡：快速重试 → 长任务模式；`localStorage['wb_tip_retry_modes_seen']` 跨任务只弹一次）
 >   - 组件 `frontend/src/components/shared/FeatureTip.vue`（通用分步气泡，文案由父组件传入）+ `FastRetryPanel.vue` 接入；22 语言 `featureTip.*`；埋点 `feature_tip*`
+> - What's New 模块（v8.7）：`docs/plans/v8.7/whats_new_PRD.md`（主页 / 进度页「更多资源」页脚的轻量入口 + 弹窗，展示本项目与官网重点更新，最多 5 条，不自动弹出）
+>   - 内容源唯一入口 `frontend/src/whatsNew/items.ts`（每条自带 zh / en，其余语言回退 en→zh；`id` 用于已读判定，链接 `/` 开头按官网路径补语言前缀）；更新内容只需改该文件 + `cd frontend && npm run build`，不接后端、任务流、路由与 store，无需回归主流程
+>   - 组件 `frontend/src/components/shared/WhatsNewEntry.vue`（挂在 `App.vue` 与 `ProgressPage.vue` 的「更多资源」页脚），逻辑 `frontend/src/whatsNew/content.ts` / `seen.ts`，已读标记 `localStorage['agnes.whatsnew.seen']`；单测 `frontend/src/whatsNew/whatsNew.test.ts`；22 语言 `whatsNew.*`
 > - 快速重试自动接力（v8.4）：`docs/plans/v8.4/fast_retry_chain_PRD.md`（一轮到期后回常规节奏重试 X 分钟，满 X 分钟的下一个忙信号处自动再开一轮）
 >   - 参数「两轮间隔 X」：任务级 `POST /api/tasks/{id}/fast-retry` 的 `interval_minutes` + 全局 `POST /api/config/fast-retry`；默认 5 分钟（1–60）
 >   - 状态 `models/task.py::FastRetryConfig` 的 `interval_minutes` / `chain_pending` / `chain_started_at` / `rounds`；接力判定 `core/pipelines/__init__.py::_PipelineFastRetryHook._chain_due`；单测 `tests/test_fast_retry_chain.py`
