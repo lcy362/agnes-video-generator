@@ -252,7 +252,7 @@ def describe_fatal_error(exc: BaseException, lang: Optional[str] = None) -> str:
     return translate(
         key, lang,
         status=getattr(target, "fatal_status", ""),
-        code=getattr(target, "fatal_code", "") or "-",
+        code=_fatal_code_suffix(getattr(target, "fatal_code", "")),
     )
 
 
@@ -263,7 +263,7 @@ def fatal_error_message_params(exc: BaseException) -> dict:
         return {}
     return {
         "status": getattr(target, "fatal_status", ""),
-        "code": getattr(target, "fatal_code", "") or "-",
+        "code": _fatal_code_suffix(getattr(target, "fatal_code", "")),
         "reason": getattr(target, "fatal_reason", "") or "",
     }
 
@@ -279,9 +279,19 @@ def fatal_error_details(exc: BaseException) -> tuple:
     key = getattr(target, "fatal_message_key", "") or "error.video.fatal_client"
     return key, {
         "status": getattr(target, "fatal_status", ""),
-        "code": getattr(target, "fatal_code", "") or "-",
+        "code": _fatal_code_suffix(getattr(target, "fatal_code", "")),
         "reason": getattr(target, "fatal_reason", "") or "",
     }
+
+
+def _fatal_code_suffix(code: str) -> str:
+    """把上游 body code 拼成 i18n 模板里 ``(HTTP {status}{code})`` 的后缀。
+
+    各语言 ``error.video.fatal_*`` 模板都是 ``HTTP {status}{code}``（紧邻无分隔），
+    因此有 code 时补 ``" · <code>"``，无 code 时为空串——避免此前用 ``"-"``
+    占位导致用户看到 ``HTTP 401-``（issue #153 / #156 / #167）。
+    """
+    return f" · {code}" if code else ""
 
 
 def _find_fatal(exc: BaseException) -> Optional[BaseException]:

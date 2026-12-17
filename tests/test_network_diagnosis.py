@@ -172,3 +172,51 @@ def test_default_target_label_is_localized():
     msg_en = describe_network_error(exc, lang="en")
     assert "Agnes 服务域名" in msg_zh
     assert "Agnes service domain" in msg_en
+
+
+# ---------------------------------------------------------------------------
+# v8.3.x：不可重试错误（401/403…）的文案插值
+# issue #153 / #156 / #167 用户报告错误信息里出现「(HTTP 401-)」——模板是
+# ``(HTTP {status}{code})``，而插值把缺失的 body code 用 ``"-"`` 占位，
+# 于是渲染成 401-。无 code 时应留空、有 code 时补「 · <code>」。
+# ---------------------------------------------------------------------------
+
+
+def _fatal(status: int, code: str):
+    """构造一个 UpstreamFatalError（message_key 取自真实分类表）。"""
+    from core.api.agnes_video import UpstreamFatalError
+    from core.api.error_taxonomy import classify
+
+    rule = classify(status, code, "")
+    return UpstreamFatalError(
+        status=status, code=code, reason=rule.reason, message_key=rule.message_key,
+    )
+
+
+def test_fatal_error_without_code_has_no_dangling_dash():
+    from utils.network import describe_fatal_error
+
+    message = describe_fatal_error(_fatal(401, ""), lang="en")
+    assert "HTTP 401)" in message
+    assert "401-" not in message, "无 body code 时不得出现 401- 占位"
+
+
+def test_fatal_error_with_code_uses_separator():
+    from utils.network import describe_fatal_error
+
+    message = describe_fatal_error(_fatal(403, "insufficient_user_quota"), lang="en")
+    assert "HTTP 403 · insufficient_user_quota" in message
+
+
+def test_fatal_error_details_keeps_code_suffix():
+    from utils.network import fatal_error_details, fatal_error_message_params
+
+    exc = _fatal(401, "")
+    key, params = fatal_error_details(exc)
+    assert key == "error.video.fatal_auth"
+    assert params["code"] == ""
+    assert fatal_error_message_params(exc)["code"] == ""
+
+    key2, params2 = fatal_error_details(_fatal(403, "insufficient_user_quota"))
+    assert key2 == "error.video.fatal_forbidden"
+    assert params2["code"] == " · insufficient_user_quota"
