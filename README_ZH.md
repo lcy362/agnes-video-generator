@@ -164,6 +164,10 @@ Agnes Video Generator 完全免费且开源，**本项目绝不会提供付费�
 - **🌐 在官网关闭去广告插件** — 在 [video.lichuanyang.top](https://video.lichuanyang.top) 上关闭 AdBlock 等去广告工具，看到感兴趣的广告可以点一下。举手之劳，却是实实在在的支持。
 - **📢 分享你的创作** — 将你用 Agnes Video Generator 生成的视频发布到社交媒体（抖音、YouTube、小红书等）并标注本项目。让更多人知道这个工具，更多的用户意味着更多的反馈，项目也会变得更好。
 
+## 已公开的例子：首尾帧
+
+首尾帧是通用模式：两张静帧，加上中间的动作。2026-12-17，Adel Khan（[@whyyadel](https://www.instagram.com/whyyadel/)）用 Agnes Video Generator 按这个做法公开了[这条 Instagram Reel](https://www.instagram.com/reel/DhC1bmqCHFz/)，内容是一条动漫打斗，并在 CapCut 里拼接。步骤和示例提示词：[首尾帧指南](https://video.lichuanyang.top/zh/guides/first-last-frame)。
+
 ## 🎥 Demo
 
 以下 3 条来自[官网作品库](https://video.lichuanyang.top/zh/showcase)最新一批（2026-11-09 发布），都是在简单视频模式下一句提示词直出，没有剪辑与合成。
@@ -288,5 +292,18 @@ cp .env.example .env    # 然后编辑其中的 AGNES_API_KEY
 > **Infistar 是第三方付费服务**：需要你自备 Infistar 的 API Key，费用由 Infistar 按其标价收取，本站不代收、不加价。**本项目、Agnes 免费档与免费下载完全不受影响**——不用 Infistar 也能正常使用全部功能，免费流程一步都不变。在设置里可以随时在「免费档 · Agnes」与「付费档 · Infistar」之间一键切换，两档的用法完全一致。
 
 > **Infistar is a third-party paid service.** You bring your own Infistar API key and pay Infistar directly at their list price. This project, its free Agnes tier and the free download are **completely unaffected** — you never need an Infistar key to use the tool, and nothing about the free workflow changes. You can switch between the free Agnes tier and the paid Infistar tier at any time in Settings; both work exactly the same way.
+
+---
+
+<a href="https://mozhenzhen.com/go/agnes-video-generator">
+  <img src="docs/assets/mozhenzhen-banner-zh-1600x800.png" alt="Agnes Video Generator × 模真真 — 买 AI 前先查模真真" width="800">
+</a>
+
+🐼 **合作推荐：买 AI 别花冤枉钱！怕买贵？怕假模型？怕买错套餐或被坑？花钱前先查【模真真】**
+- 🏷️ **怕买贵或选错套餐？【比价 · 套餐】** 1,970+ 模型 · 49 万+ 报价，API 中转、包月 Coding 套餐按用量划算度与 163 地区官方订阅/礼品卡同台算清。
+- 🛡️ **怕买到掺假、降智模型？【验真 · 口碑】** 10,900+ 中转站 · 16.7 万+ 公开验真报告 + 画鹈鹕模型实测对比，看真实口碑、查套壳降智。
+- 🧭 **怕买号踩坑或不知道怎么开？【买号 · 指南】** 2,500+ 号商 · 4.9 万+ 商品（成品号/代充/席位），看清价格质保，另附主流 AI 开通与使用指南。
+- 🎁 **想找免费额度或让 AI 助手直接查？【羊毛 · MCP】** 每日更新官方免费额度与公益站合集，收录 6,700+ AI 软件（含 5,400+ 开源），开放免密钥 MCP & Skill 一键接入。
+- ⭐ **对用户全部免费 · 自己不卖任何 AI 服务，排名与验真只看数据** 👉 去查一查：[mozhenzhen.com](https://mozhenzhen.com/go/agnes-video-generator)
 
 **关键词**：免费AI视频生成器, 免费AI视频生成工具, 免费AI视频生成软件, 免费AI视频生成网站, 免费AI短视频, AI视频生成无限制, 文字转视频AI, 图生视频, 无水印AI视频, Agnes Video, Agnes Video 2.5 Flash, Agnes Video Generator GitHub, 开源视频生成器, 自托管AI视频, 一条命令安装, 零安装网页版, Agent技能, 无需订阅的AI视频工具, 零成本AI视频, 自动字幕, Runway开源替代

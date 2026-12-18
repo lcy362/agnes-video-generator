@@ -932,5 +932,7 @@
   "whatsNew.title": "नया क्या है",
   "whatsNew.subtitle": "इस प्रोजेक्ट और आधिकारिक साइट के हालिया मुख्य अपडेट",
   "whatsNew.kindProject": "प्रोजेक्ट",
-  "whatsNew.kindSite": "वेबसाइट"
+  "whatsNew.kindSite": "वेबसाइट",
+  "mozhenzhenHint": "AI के लिए भुगतान करने से पहले Mozhenzhen पर जाँचें:",
+  "mozhenzhenEntry": "मॉडल सत्यापित करें और कीमतों की तुलना करें"
 }

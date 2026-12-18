@@ -10,6 +10,7 @@ import { useToast } from '@/composables/useToast'
 import { useModalA11y } from '@/composables/useModalA11y'
 import { FREE_TOKENS_GUIDE_URL, GITHUB_REPO } from '@/utils/feedback'
 import { stripEmoji } from '@/utils/text'
+import MozhenzhenEntry from '@/components/shared/MozhenzhenEntry.vue'
 // 无 Key 时的三步引导缩略图（与官网 studio 引导同一套素材，避免两处口径漂移）
 import stepLoginImage from '@/assets/api-key/01-platform-login.png'
 import stepCreateImage from '@/assets/api-key/03-create-key.png'
@@ -660,6 +661,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
               </select>
               <p class="mt-1 text-[10px] leading-tight text-muted">{{ t('laneDomainHint') }}</p>
             </label>
+            <MozhenzhenEntry placement="config_lane_base" />
             <label class="block">
               <span class="label">{{ t('laneInfistarKey') }}</span>
               <input
@@ -778,6 +780,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
                 </span>
               </label>
             </div>
+            <MozhenzhenEntry class="mt-2" placement="config_agnes_domain" />
           </div>
 
           <!-- v8.4 模型档位：免费档（Agnes）/ 付费档（Infistar） -->
@@ -830,6 +833,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
                   <span class="label">{{ t('laneInfistarBase') }}</span>
                   <input v-model="laneBaseUrl" class="input mono text-[11px]" placeholder="https://infistar.cc/v1" />
                 </label>
+                <MozhenzhenEntry placement="config_lane_base_modal" />
                 <label class="block">
                   <span class="label">{{ t('laneInfistarKey') }}</span>
                   <input
@@ -1046,6 +1050,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
             <div class="sm:col-span-2">
               <label class="label">{{ t('providerBaseUrlLabel') }}</label>
               <input v-model="providerBaseUrl" :placeholder="t('providerBaseUrlPlaceholder')" class="w-full field placeholder-muted" />
+              <MozhenzhenEntry class="mt-1" placement="config_custom_base" />
             </div>
             <div>
               <label class="label">{{ t('providerApiKeyLabel') }}</label>
@@ -1171,6 +1176,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
               </select>
               <p class="mt-1 text-[10px] leading-tight text-muted">{{ t('laneDomainHint') }}</p>
             </label>
+            <MozhenzhenEntry placement="config_lane_base" />
             <label class="block">
               <span class="label">{{ t('laneInfistarKey') }}</span>
               <input
@@ -1282,6 +1288,7 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
         </div>
 
         <p class="hint">{{ t('modelHintFreeNote') }}</p>
+        <MozhenzhenEntry placement="config_model" />
       </div>
       <div class="mt-4 flex items-center gap-2">
         <button class="btn btn-primary" data-track="save_models" @click="saveModels">{{ t('save') }}</button>

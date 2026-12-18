@@ -932,5 +932,7 @@
   "whatsNew.title": "Что нового",
   "whatsNew.subtitle": "Главные обновления проекта и официального сайта за последнее время",
   "whatsNew.kindProject": "Проект",
-  "whatsNew.kindSite": "Сайт"
+  "whatsNew.kindSite": "Сайт",
+  "mozhenzhenHint": "Прежде чем платить за ИИ, проверьте на Mozhenzhen:",
+  "mozhenzhenEntry": "проверка моделей и сравнение цен"
 }

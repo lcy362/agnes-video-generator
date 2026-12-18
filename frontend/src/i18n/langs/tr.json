@@ -932,5 +932,7 @@
   "whatsNew.title": "Yenilikler",
   "whatsNew.subtitle": "Bu proje ve resmî sitedeki son önemli güncellemeler",
   "whatsNew.kindProject": "Proje",
-  "whatsNew.kindSite": "Resmî site"
+  "whatsNew.kindSite": "Resmî site",
+  "mozhenzhenHint": "Yapay zeka için ödeme yapmadan önce Mozhenzhen'e bakın:",
+  "mozhenzhenEntry": "modelleri doğrulayın ve fiyatları karşılaştırın"
 }

@@ -174,6 +174,10 @@ If you find this project helpful, here are a few ways to support its continued d
 - **🌐 Whitelist the official website** — Turn off your ad blocker on [video.lichuanyang.top](https://video.lichuanyang.top) and click on an ad if something catches your eye. A small gesture that makes a real difference.
 - **📢 Share your creations** — Post videos made with Agnes Video Generator on social media (Douyin, YouTube, Xiaohongshu, etc.) and tag the project. More exposure means more users, more feedback, and a better tool for everyone.
 
+## Published example — first and last frames
+
+First and last frame is a general mode: two stills, and a prompt for the motion between them. On 17 December 2026, Adel Khan ([@whyyadel](https://www.instagram.com/whyyadel/)) published [this Instagram reel](https://www.instagram.com/reel/DhC1bmqCHFz/), an anime fight made that way with Agnes Video Generator, then joined in CapCut. Steps and example prompts: [first and last frame guide](https://video.lichuanyang.top/en/guides/first-last-frame).
+
 ## 🎥 Demo
 
 Three clips from the most recent batch on the [official showcase](https://video.lichuanyang.top/en/showcase). Each one was generated from a single prompt in simple video mode — no editing, no compositing.
@@ -298,5 +302,18 @@ More projects by the same author:
 > **Infistar 是第三方付费服务**：需要你自备 Infistar 的 API Key，费用由 Infistar 按其标价收取，本站不代收、不加价。**本项目、Agnes 免费档与免费下载完全不受影响**——不用 Infistar 也能正常使用全部功能，免费流程一步都不变。在设置里可以随时在「免费档 · Agnes」与「付费档 · Infistar」之间一键切换，两档的用法完全一致。
 
 > **Infistar is a third-party paid service.** You bring your own Infistar API key and pay Infistar directly at their list price. This project, its free Agnes tier and the free download are **completely unaffected** — you never need an Infistar key to use the tool, and nothing about the free workflow changes. You can switch between the free Agnes tier and the paid Infistar tier at any time in Settings; both work exactly the same way.
+
+---
+
+<a href="https://mozhenzhen.com/go/agnes-video-generator">
+  <img src="docs/assets/mozhenzhen-banner-en-1600x800.png" alt="Agnes Video Generator × Mozhenzhen — Stop overpaying for AI" width="800">
+</a>
+
+🐼 **Partner Pick: Stop overpaying for AI — verify models, compare real API & coding plan costs, and find free credits on [Mozhenzhen](https://mozhenzhen.com/go/agnes-video-generator) before you pay:**
+- 🏷️ **Overpaying for APIs or coding plans? [Price & Plans]** 1,970+ models · 490K+ quotes across 10,900+ relays & 163 regional official plans — see which option actually costs less for your usage.
+- 🛡️ **Worried about fake or nerfed endpoints? [Verification]** 167K+ public fingerprint verification reports, benchmark checks, and real developer reviews to spot model swaps before you pay.
+- 🎁 **Looking for free developer credits? [Free Tiers]** Daily updated official free tiers, promos, and community relay hubs — backed by an open GitHub dataset.
+- 🛠️ **Query inside Claude Code, Cursor, or your agent? [Zero-Key MCP & OSS Hub]** 15 read-only zero-key MCP tools, Agent Skill, plus 6,700+ AI apps (5,400+ open-source).
+- ⭐ **100% Free for Users · Mozhenzhen doesn't sell AI services — rankings & checks are strictly data-driven** 👉 Check now: [mozhenzhen.com](https://mozhenzhen.com/go/agnes-video-generator)
 
 **Keywords**: free AI video generator, free AI video, free short video generator, free AI video maker, free AI short video, AI video generator without watermark, text to video AI, image to video AI, Agnes Video, Agnes Video 2.5 Flash, Agnes Video Generator GitHub, open source AI video generator, self-hosted AI video, one-command install, no technical skills needed, zero-install browser workspace, agent skill, no subscription AI video tool, Runway alternative, Pika alternative, AI narration, auto subtitles

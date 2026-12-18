@@ -932,5 +932,7 @@
   "whatsNew.title": "Có gì mới",
   "whatsNew.subtitle": "Cập nhật nổi bật gần đây của dự án và trang web chính thức",
   "whatsNew.kindProject": "Dự án",
-  "whatsNew.kindSite": "Trang web"
+  "whatsNew.kindSite": "Trang web",
+  "mozhenzhenHint": "Trước khi trả tiền cho AI, hãy kiểm tra trên Mozhenzhen:",
+  "mozhenzhenEntry": "xác minh mô hình & so sánh giá"
 }

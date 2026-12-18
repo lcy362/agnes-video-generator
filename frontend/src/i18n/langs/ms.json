@@ -932,5 +932,7 @@
   "whatsNew.title": "Apa Yang Baharu",
   "whatsNew.subtitle": "Sorotan terkini projek ini dan laman rasmi",
   "whatsNew.kindProject": "Projek",
-  "whatsNew.kindSite": "Laman web"
+  "whatsNew.kindSite": "Laman web",
+  "mozhenzhenHint": "Sebelum membayar AI, semak Mozhenzhen:",
+  "mozhenzhenEntry": "sahkan model & bandingkan harga"
 }

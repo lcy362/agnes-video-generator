@@ -932,5 +932,7 @@
   "whatsNew.title": "تازه‌ها",
   "whatsNew.subtitle": "مهم‌ترین به‌روزرسانی‌های اخیر پروژه و وب‌سایت رسمی",
   "whatsNew.kindProject": "پروژه",
-  "whatsNew.kindSite": "وب‌سایت"
+  "whatsNew.kindSite": "وب‌سایت",
+  "mozhenzhenHint": "پیش از پرداخت برای هوش مصنوعی، در Mozhenzhen بررسی کنید:",
+  "mozhenzhenEntry": "اعتبارسنجی مدل‌ها و مقایسه قیمت‌ها"
 }

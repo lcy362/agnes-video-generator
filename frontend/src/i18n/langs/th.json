@@ -932,5 +932,7 @@
   "whatsNew.title": "มีอะไรใหม่",
   "whatsNew.subtitle": "การอัปเดตล่าสุดที่สำคัญของโปรเจกต์และเว็บไซต์ทางการ",
   "whatsNew.kindProject": "โปรเจกต์",
-  "whatsNew.kindSite": "เว็บไซต์"
+  "whatsNew.kindSite": "เว็บไซต์",
+  "mozhenzhenHint": "ก่อนจ่ายเงินให้ AI ตรวจสอบบน Mozhenzhen:",
+  "mozhenzhenEntry": "ตรวจสอบโมเดลและเปรียบเทียบราคา"
 }

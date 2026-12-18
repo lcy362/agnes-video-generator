@@ -932,5 +932,7 @@
   "whatsNew.title": "Nieuw",
   "whatsNew.subtitle": "Recente hoogtepunten van dit project en de officiële website",
   "whatsNew.kindProject": "Project",
-  "whatsNew.kindSite": "Website"
+  "whatsNew.kindSite": "Website",
+  "mozhenzhenHint": "Voordat je voor AI betaalt, check Mozhenzhen:",
+  "mozhenzhenEntry": "verifieer modellen en vergelijk prijzen"
 }

@@ -12,6 +12,7 @@ import { useDraft } from '@/composables/useDraft'
 import { useConfirm } from '@/composables/useConfirm'
 import WatermarkToggle from '@/components/shared/WatermarkToggle.vue'
 import RefImagesInput from '@/components/shared/RefImagesInput.vue'
+import MozhenzhenEntry from '@/components/shared/MozhenzhenEntry.vue'
 
 const { trackEvent } = useGa()
 const { saveModels, isApiKeyConfigured } = useConfig()
@@ -505,6 +506,7 @@ async function submitImage() {
             <p v-if="vmCaps.priceText(currentVideoModel)" class="mt-1 text-[11.5px]" :class="isPaidModel ? 'text-warning' : 'text-success'">
               {{ vmCaps.priceText(currentVideoModel) }}
             </p>
+            <MozhenzhenEntry class="mt-2" placement="simple_model" />
           </div>
 
           <!-- 模式 / 时长 / 画幅 -->

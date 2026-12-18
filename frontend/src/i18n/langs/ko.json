@@ -932,5 +932,7 @@
   "whatsNew.title": "새 소식",
   "whatsNew.subtitle": "프로젝트와 공식 사이트의 최근 주요 업데이트",
   "whatsNew.kindProject": "프로젝트",
-  "whatsNew.kindSite": "공식 사이트"
+  "whatsNew.kindSite": "공식 사이트",
+  "mozhenzhenHint": "AI 구매 전 모진진에서 확인하세요:",
+  "mozhenzhenEntry": "모델 검증 및 가격 비교"
 }

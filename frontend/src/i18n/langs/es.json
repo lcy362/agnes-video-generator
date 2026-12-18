@@ -932,5 +932,7 @@
   "whatsNew.title": "Novedades",
   "whatsNew.subtitle": "Novedades recientes de este proyecto y del sitio oficial",
   "whatsNew.kindProject": "Proyecto",
-  "whatsNew.kindSite": "Sitio web"
+  "whatsNew.kindSite": "Sitio web",
+  "mozhenzhenHint": "Antes de pagar por IA, consulta Mozhenzhen:",
+  "mozhenzhenEntry": "verificar modelos y comparar precios"
 }

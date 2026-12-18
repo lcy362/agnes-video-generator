@@ -925,5 +925,7 @@
   "whatsNew.title": "What's New",
   "whatsNew.subtitle": "Recent highlights from this project and the official site",
   "whatsNew.kindProject": "Project",
-  "whatsNew.kindSite": "Website"
+  "whatsNew.kindSite": "Website",
+  "mozhenzhenHint": "Before you pay for AI, check Mozhenzhen:",
+  "mozhenzhenEntry": "verify models & compare prices"
 }
