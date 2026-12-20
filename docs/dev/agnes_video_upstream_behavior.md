@@ -430,6 +430,36 @@ cannot set aspect_ratio; output follows the input image","data":{"param":"aspect
 （keyframe 输出本来就跟随输入帧，移除该字段无副作用）；降级 reference 路径仍保留。
 单测见 `tests/test_simple_v8.py::test_keyframe_payload_*`。
 
+### Agnes Video 3.0 Preview（2026-12-10 官方文档，issue #190）
+
+官方页面：<https://wiki.agnes-ai.cn/zh-Hans/docs/agnes-video-30-preview>（中国站）。
+
+| 项目 | 取值 |
+|---|---|
+| 模型 | `agnes-video-3.0-preview` |
+| 生成方式 | **仅** `mode="text"`（任何图片字段都会被拒） |
+| 分辨率 | 仅 `1080P` |
+| 时长 / 画幅 | `seconds` 字符串、`aspect_ratio`（示例 5s / 16:9） |
+| 查询 | `GET /agnesapi?video_id=<ID>&model_name=agnes-video-3.0-preview`（无 `/v1`） |
+| 完成响应 | 顶层 `url`（不是 `metadata.url`） |
+| 计费 | ¥0.50/秒（按输出秒数） |
+
+实测报错：把 `agnes-video-3.0-preview` 用于创意长视频的 keyframes 链路时，上游返回
+`HTTP 400 {"code":"invalid_request","message":"this model only supports text-to-video
+(mode=text)"}`（issue #190，fatal 不重试）。
+
+本项目适配（v8.3.8 / 计划号，含单测 `tests/test_video_model_30_preview.py`）：
+
+1. `core/config.py::VIDEO_MODEL_CAPABILITIES` 新增条目：`modes=[text]`、
+   `sizes=["1080P"]`、`price=paid`（付费档不提供快速重试）；
+2. `normalize_video_size` 对该模型强制 `1080P`；
+3. 简单视频创建时按能力表拒绝 `i2v` / `ti2vid` / `keyframes`（422，
+   `validation.mode_unsupported_for_model`）；
+4. 长视频流水线（创意 / 稿件 / 数字人 / 诗词）运行时若把首尾帧 / 参考素材传给
+   仅文生视频的模型，`_submit_video_v25` 会**丢弃素材并降级为 text**（WARNING 日志），
+   避免整任务被上游 400 打死；
+5. `_poll_task` 对该模型同样拼 `model_name`，成品地址兼容顶层 `url`。
+
 ## 10. 复测方法
 
 无需启动本项目服务，直接复放上游调用即可（与官网 demo 同链路）：

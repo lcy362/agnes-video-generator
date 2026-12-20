@@ -956,6 +956,11 @@ CATALOG: Dict[str, Dict[str, str]] = {
         "zh": "mode 必须为 {options} 之一，当前: {current}",
         "en": "mode must be one of {options}, got: {current}",
     },
+    "validation.mode_unsupported_for_model": {
+        "zh": "视频模型 {model} 不支持该生成模式（{mode}），请切换视频模型或改用文生视频",
+        "en": "Video model {model} does not support this mode ({mode}); "
+              "switch to another video model or use text-to-video",
+    },
     "validation.duration_invalid": {
         "zh": "duration 必须为 {options} 之一，当前: {current}",
         "en": "duration must be one of {options}, got: {current}",

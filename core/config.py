@@ -1316,6 +1316,8 @@ DURATION_FRAME_MAP = {
 
 #: 免费视频模型标识（默认模型 / 分辨率强制档 / 能力元数据三处共用）
 VIDEO_MODEL_FLASH = "agnes-video-2.5-flash"
+#: 3.0 Preview（仅文生视频、仅 1080P；中国站，按秒计费）
+VIDEO_MODEL_30_PREVIEW = "agnes-video-3.0-preview"
 
 # 各类型 Agnes 模型默认值（与三个 API 客户端的默认 model 对齐）
 DEFAULT_TEXT_MODEL = "agnes-3.0-flash"
@@ -1807,6 +1809,11 @@ def is_v25_video_model(model: str) -> bool:
     return bool(model) and model.startswith(VIDEO_MODEL_25_PREFIX)
 
 
+def is_v30_preview_model(model: str) -> bool:
+    """判断是否为 3.0 Preview 视频模型（仅文生视频协议）。"""
+    return model == VIDEO_MODEL_30_PREVIEW
+
+
 # 支持的画幅比例（2.5 系列 aspect_ratio 枚举）
 VIDEO_ASPECT_RATIOS = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
 
@@ -1913,10 +1920,13 @@ def normalize_video_size(size: Optional[str], model: str = "") -> str:
     - 空值 → ``720P``；
     - 历史 ``960P`` → ``1080P``；
     - ``agnes-video-2.5-flash`` 强制 ``720P``（官方唯一合法值）；
+    - ``agnes-video-3.0-preview`` 强制 ``1080P``（官方唯一合法值）；
     - 其余未知值 → ``720P``（避免把非法值透传给上游换 400）。
     """
     value = (size or "").strip()
     value = VIDEO_LEGACY_SIZE_MAP.get(value, value)
+    if model == VIDEO_MODEL_30_PREVIEW:
+        return "1080P"
     if not value or value not in VIDEO_25_SIZES:
         value = "720P"
     if model == VIDEO_MODEL_FLASH:
@@ -1977,6 +1987,31 @@ VIDEO_MODEL_CAPABILITIES = {
         "desc": {
             "zh": "免费（限时）。固定 720P、4–12 秒、图片参考 ≤5 张、音频参考 ≤3 段；不支持负面提示词与参考视频。16:9 实际输出约 1280x704，以成片为准。",
             "en": "Free (limited time). Fixed 720P, 4–12s, ≤5 ref images, ≤3 ref audios; no negative prompt or ref video. 16:9 renders around 1280x704.",
+        },
+    },
+    VIDEO_MODEL_30_PREVIEW: {  # 中国站新一代文生视频（按秒计费）
+        "label": "Video 3.0 Preview",
+        "price": "paid",
+        "price_text": {
+            "zh": "付费：1080P ¥0.50/秒；仅支持文生视频",
+            "en": "Paid: 1080P ¥0.50/s; text-to-video only",
+        },
+        "modes": [
+            {"id": "text", "label": {"zh": "文生视频", "en": "Text to video"}},
+        ],
+        "durations": VIDEO_25_DURATIONS,
+        "resolution": {
+            "type": "ratio_size",
+            "ratios": VIDEO_ASPECT_RATIOS,
+            "sizes": ["1080P"],  # 官方唯一合法档位
+        },
+        "supports_negative": False,
+        "max_ref_images": 0,   # 不支持任何图片输入
+        "max_ref_audios": 0,   # 不支持参考音频
+        "supports_ref_video": False,
+        "desc": {
+            "zh": "新一代文生视频模型（预览）。仅支持文生视频、固定 1080P、按秒计费；不支持首尾帧与图片/音频参考。",
+            "en": "Next-gen text-to-video preview. Text-to-video only, fixed 1080P, billed per second; no keyframes or image/audio references.",
         },
     },
 }

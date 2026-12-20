@@ -30,11 +30,13 @@ from core.api.retry_policy import (
     is_busy_signal,
 )
 from core.config import (
+    VIDEO_MODEL_CAPABILITIES,
     get_api_key_domains,
     get_api_root_for_key,
     get_base_url_for_key,
     get_max_ref_images,
     is_v25_video_model,
+    is_v30_preview_model,
     normalize_video_size,
     uses_infistar,
     width_height_to_aspect_ratio,
@@ -878,8 +880,9 @@ class AgnesVideoAPI:
                 f"（进程重启或旧任务），本次轮询固定复用同一 Key；"
                 f"若持续 401/404 请在配置页核对该 Key 的域名绑定"
             )
-        # 2.5 系列查询需带 model_name（text 模式可省略，但带上更通用）
-        model_param = f"&model_name={self.model}" if is_v25_video_model(self.model) else ""
+        # 2.5 / 3.0 Preview 查询需带 model_name（text 模式可省略，但带上更通用）
+        needs_model_name = is_v25_video_model(self.model) or is_v30_preview_model(self.model)
+        model_param = f"&model_name={self.model}" if needs_model_name else ""
         # v8.5：提交时固化的 Base URL —— 轮询一律用它，**不按当前配置重算**。
         # 否则任务运行中改 Key / 切供应商，旧任务会被轮询到另一个供应商的域名上。
         bound = self._task_bases.get(video_id) or {}
@@ -1739,7 +1742,32 @@ class AgnesVideoAPI:
         first_frame/last_frame；``reference`` 只允许 images/audios/videos。
         调用方若混传，本方法按「keyframe > reference > text」取舍，保证不触发
         上游 400（前端/路由层另有显式校验）。
+
+        v8.3.8（issue #190）：能力表声明「只支持文生视频」的模型（如
+        ``agnes-video-3.0-preview``）在此**丢弃**首尾帧 / 参考素材后退化为
+        text 模式——上游对该模型会以 HTTP 400 ``invalid_request`` 拒绝任何
+        图片字段。未知模型（能力表无条目）保持原行为，不做静默降级。
         """
+        caps = VIDEO_MODEL_CAPABILITIES.get(self.model) or {}
+        allowed_modes = {
+            m.get("id") for m in (caps.get("modes") or []) if isinstance(m, dict)
+        }
+        if allowed_modes and "keyframe" not in allowed_modes and (first_frame or last_frame):
+            logger.warning(
+                "[AgnesVideo] %s only supports text-to-video; ignoring keyframes",
+                self.model,
+            )
+            first_frame = last_frame = None
+        if allowed_modes and "reference" not in allowed_modes and (
+            reference_image_paths or reference_audio_urls
+        ):
+            logger.warning(
+                "[AgnesVideo] %s only supports text-to-video; ignoring reference media",
+                self.model,
+            )
+            reference_image_paths = []
+            reference_audio_urls = None
+
         payload = self._build_v25_payload(
             prompt, duration, width, height, seed, kwargs.get("video_size"),
         )

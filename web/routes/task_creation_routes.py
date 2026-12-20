@@ -374,6 +374,14 @@ _SIMPLE_MODE_MAP = {
     "keyframes": VideoMode.KEYFRAMES,
 }
 
+#: 前端模式 → 视频模型能力表里的 modes.id（用于拒绝模型不支持的生成模式）
+_SIMPLE_MODE_CAPABILITY = {
+    "t2v": "text",
+    "i2v": "reference",
+    "ti2vid": "reference",
+    "keyframes": "keyframe",
+}
+
 
 class _SimpleTaskExtras:
     """简单视频的兼容/扩展表单字段。
@@ -397,19 +405,38 @@ class _SimpleTaskExtras:
 
 
 def _validate_simple_params(
-    mode: str, duration: int, prompt: str, *, infistar_video: bool = False,
+    mode: str, duration: int, prompt: str, *,
+    infistar_video: bool = False, video_model: str = "",
 ) -> None:
     """校验简单视频的模式 / 时长 / prompt 长度，非法时抛 422。
 
     Infistar 各视频模型的时长/分辨率口径与 Agnes 2.5 完全不同（例如 happywan
     最短 2 秒、wan3.0-video 只有 480p 线路），所以付费档不套 2.5 的 4–12 秒枚举，
     只做「正整数 + 合理上界」兜底，具体可用值交给上游判定并由错误面板透出。
+
+    Agnes 档额外校验「生成模式 ↔ 模型能力」：能力表声明只支持文生视频的模型
+    （如 ``agnes-video-3.0-preview``）不能再提交图生视频 / 首尾帧，否则会拖到
+    流水线里才被上游以 HTTP 400 拒绝（issue #190）。未知模型无能力条目，不拦。
     """
     if mode not in _SIMPLE_VALID_MODES:
         raise HTTPException(
             status_code=422,
             detail=translate("validation.mode_invalid", None, options=_SIMPLE_VALID_MODES, current=mode),
         )
+    if not infistar_video and video_model:
+        caps = get_video_model_capabilities().get(video_model) or {}
+        supported = {
+            m.get("id") for m in (caps.get("modes") or []) if isinstance(m, dict)
+        }
+        needed = _SIMPLE_MODE_CAPABILITY.get(mode)
+        if supported and needed and needed not in supported:
+            raise HTTPException(
+                status_code=422,
+                detail=translate(
+                    "validation.mode_unsupported_for_model", None,
+                    model=video_model, mode=mode,
+                ),
+            )
     if infistar_video:
         if duration < 1 or duration > 60:
             raise HTTPException(
@@ -572,11 +599,12 @@ async def create_simple_task(
 
     # v8.6：视频走 Infistar 时，时长/分辨率是模型各自的自由口径，不套 2.5 枚举。
     infistar_video = uses_infistar("video")
+    video_model = get_selected_models()["video"]
     _validate_simple_params(
-        mode, duration, prompt, infistar_video=infistar_video,
+        mode, duration, prompt,
+        infistar_video=infistar_video, video_model=video_model,
     )
 
-    video_model = get_selected_models()["video"]
     ref_files, audio_urls = _resolve_simple_media(
         reference_images, extras.reference_audio_urls, video_model,
     )
