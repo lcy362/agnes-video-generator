@@ -25,9 +25,11 @@ date with you. Credit will be given in the release notes unless you ask to stay 
 
 ## Deployment model and defaults
 
-- **Local-only by default.** Source installs and the npm launcher listen on
-  `127.0.0.1:8765`. The Docker image listens on `0.0.0.0` *inside the container* so the
-  published port works, but publishing it is your choice.
+- **Local-only by default.** Starting with the release that includes this policy, source
+  installs and the npm launcher listen on `127.0.0.1:8765`. (v8.3.8 and earlier bound
+  `0.0.0.0`; if you run one of those, set `HOST=127.0.0.1` or firewall the port.) The
+  Docker image listens on `0.0.0.0` *inside the container* so the published port works,
+  but publishing it is your choice.
 - **No authentication.** Anyone who can reach the port can use the app, change settings,
   and spend the configured API-key quota. Only expose it on a network you trust, or put
   it behind a reverse proxy that adds authentication and TLS.
