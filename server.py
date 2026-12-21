@@ -29,7 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from core.audio.voices import load_voice_catalog
 from web import app_state  # noqa: F401 兼容 re-export：旧代码 from server import app_state
 from web.app_state import init_runtime_state
-from web.middleware import LangContextMiddleware
+from web.middleware import LangContextMiddleware, OriginGuardMiddleware
 from web.routes import (
     config_routes,
     gallery_routes,
@@ -180,6 +180,16 @@ elif _cors_settings.agnes_cors_origins:
         "[Startup] CORS origins set but AGNES_CORS_ENABLED=false, "
         "middleware disabled",
     )
+
+# 安全（issue #221）：默认无登录态，必须挡住浏览器里的跨源写请求（CSRF）。
+# 放行源 = 本请求自身 Host（含反向代理的 X-Forwarded-Proto）+ 显式白名单。
+_allowed_origins = list(_cors_origins)
+_allowed_origins += [
+    o.strip()
+    for o in (_cors_settings.agnes_allowed_origins or "").split(",")
+    if o.strip()
+]
+app.add_middleware(OriginGuardMiddleware, allowed_origins=_allowed_origins)
 
 
 # ═══════════════════════════════════════════════════

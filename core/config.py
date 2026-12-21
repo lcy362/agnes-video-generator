@@ -294,7 +294,9 @@ try:
         )
 
         # ── 服务地址 ──
-        host: str = "0.0.0.0"
+        # 安全默认：仅监听本机回环。需要从局域网访问时显式设置 HOST=0.0.0.0
+        # （Docker 镜像已在 Dockerfile 内设为 0.0.0.0，容器外访问不受影响）。
+        host: str = "127.0.0.1"
         port: int = 8765
 
         # ── 限速（None = 由 rate_limiter 按 Key 数动态计算）──
@@ -341,6 +343,9 @@ try:
         # agnes_cors_enabled: None=auto（设置了 origins 才启用）；显式 "false" 即使设置了 origins 也禁用。
         agnes_cors_origins: str = ""
         agnes_cors_enabled: bool | None = None
+        # 跨源写请求（POST/PUT/PATCH/DELETE）的额外放行源。默认只允许同源；
+        # 反向代理改写了 Host / 前后端分域部署时可在此列出生效的浏览器源。
+        agnes_allowed_origins: str = ""
 
         # ── 运维 ──
         agnes_log_file: str = ""
@@ -363,7 +368,7 @@ except ImportError:  # pragma: no cover - pydantic-settings 为必备依赖，�
         """pydantic-settings 缺失时的降级视图（读 os.environ）。"""
 
         def __init__(self):
-            self.host = os.environ.get("HOST", "0.0.0.0")
+            self.host = os.environ.get("HOST", "127.0.0.1")
             self.port = int(os.environ.get("PORT", "8765"))
             self.agnes_rate_limit = _env_int("AGNES_RATE_LIMIT")
             self.agnes_video_rate_limit = _env_int("AGNES_VIDEO_RATE_LIMIT")
@@ -399,6 +404,7 @@ except ImportError:  # pragma: no cover - pydantic-settings 为必备依赖，�
                 os.environ.get("AGNES_LONG_TASK_MINUTES", "60")
             )
             self.agnes_cors_origins = os.environ.get("AGNES_CORS_ORIGINS", "")
+            self.agnes_allowed_origins = os.environ.get("AGNES_ALLOWED_ORIGINS", "")
             _cors_enabled = os.environ.get("AGNES_CORS_ENABLED", "").strip().lower()
             if _cors_enabled in ("0", "false", "off"):
                 self.agnes_cors_enabled = False

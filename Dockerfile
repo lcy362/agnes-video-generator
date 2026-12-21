@@ -44,6 +44,10 @@ COPY . .
 
 EXPOSE 8765
 
+# 容器内必须监听所有接口，端口映射才能从宿主机访问；
+# 源码 / npx 启动默认只听 127.0.0.1（安全默认，见 issue #221）。
+ENV HOST=0.0.0.0
+
 # 3.2：容器健康检查（python urllib 探活 /api/health，避免依赖 apt curl）
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8765/api/health', timeout=3).status==200 else 1)"

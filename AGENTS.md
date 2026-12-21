@@ -66,6 +66,11 @@ python3 --version                 # 需 3.10+
 # 手动：python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python server.py
 ```
 
+> **安全默认（issue #221）**：`server.py` 只监听 `127.0.0.1`；需要局域网访问时显式
+> `HOST=0.0.0.0 ./start.sh`（Docker 镜像内已设 `HOST=0.0.0.0`，npm 启动器默认回环）。
+> 无登录态，跨源写请求由 `web/middleware.py::OriginGuardMiddleware` 拦截；反代/分域部署用
+> `AGNES_ALLOWED_ORIGINS` 放行。已保存的 Key 只会发往其保存时的 Base URL。详见 `SECURITY.md`。
+
 ### 0.2 API Key 配置
 
 ```bash

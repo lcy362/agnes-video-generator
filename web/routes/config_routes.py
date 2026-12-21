@@ -833,6 +833,11 @@ _VALID_TEXT_APIS = (API_OPENAI, API_ANTHROPIC)
 _PROBE_FAILED_KEY = "provider.probe_failed"
 
 
+def _normalized_base_url(value: str | None) -> str:
+    """去掉首尾空白与尾部斜杠，用于「同一个地址」的安全比较。"""
+    return (value or "").strip().rstrip("/")
+
+
 @router.post("/api/config/text-providers/test")
 async def test_text_provider(
     base_url: str = Form(""),
@@ -974,13 +979,20 @@ async def save_text_provider_endpoint(
         raise HTTPException(status_code=422, detail=translate("config.base_url_empty"))
 
     # 编辑场景：列表只回掩码，前端不会有明文 key。若本次未提供新 key（空），
-    # 则保留已存储的 key，避免把自定义供应商的凭据误清空。
+    # 则保留已存储的 key，但**仅限 Base URL 未变**——否则等于把旧凭据发到
+    # 新地址（issue #221：跨源页面可借一次保存把 Key 指向自己的服务器）。
     if not api_key:
         existing_raw = [
             item for item in (load_config().get("text_providers", []) or [])
             if isinstance(item, dict) and item.get("provider") == provider
         ]
         if existing_raw and existing_raw[0].get("api_key"):
+            stored_base = _normalized_base_url(existing_raw[0].get("base_url"))
+            if _normalized_base_url(base_url) != stored_base:
+                raise HTTPException(
+                    status_code=422,
+                    detail=translate("config.base_url_change_requires_key"),
+                )
             api_key = existing_raw[0].get("api_key") or ""
 
     models = []
@@ -1195,10 +1207,25 @@ async def test_infistar_lane(
     """连通性探测：``GET {base_url}/models``（只读，不产生生成费用）。
 
     前端先测再切——不通就不让切过去，避免用户在任务页才发现 Key 配错。
+
+    安全（issue #221）：表单未提供新 Key 时，**只能**用已保存的 Key 探测
+    已保存的那个 Base URL。否则任意页面 / 局域网主机都能让服务端把用户的
+    Key 发到自己的地址（CWE-306 + CWE-918）。换地址必须随请求一起提交新 Key。
     """
     inf = get_infistar_settings()
-    base = (base_url or inf.base_url or DEFAULT_INFISTAR_BASE_URL).strip().rstrip("/")
-    key = (api_key or "").strip() or inf.api_key
+    stored_base = _normalized_base_url(inf.base_url or DEFAULT_INFISTAR_BASE_URL)
+    requested_base = _normalized_base_url(base_url)
+    key = (api_key or "").strip()
+    if not key:
+        if requested_base and requested_base != stored_base:
+            return {
+                "ok": False,
+                "detail": translate("config.stored_key_base_mismatch"),
+            }
+        base = requested_base or stored_base
+        key = inf.api_key
+    else:
+        base = requested_base or stored_base
     if not key:
         return {"ok": False, "detail": "missing_api_key"}
 
@@ -1217,10 +1244,15 @@ async def test_infistar_lane(
     except requests.RequestException as e:
         return {"ok": False, "detail": f"network: {type(e).__name__}"}
     if resp.status_code != 200:
+        # 不回显上游响应体：它可能来自内网服务（SSRF 信息泄露，issue #221）。
+        logger.warning(
+            "[Infistar] Probe %s returned HTTP %s (body suppressed)",
+            base, resp.status_code,
+        )
         return {
             "ok": False,
             "status": resp.status_code,
-            "detail": (resp.text or "")[:200],
+            "detail": translate("provider.probe_http_status", status=resp.status_code),
         }
     try:
         payload = resp.json()

@@ -29,6 +29,11 @@ python3 -m venv .venv
 .venv/bin/python server.py
 ```
 
+> **🔒 默认仅本机可访问。** 当前版本只监听 `127.0.0.1`，其他机器无法连接。确实需要局域网访问时，
+> 用 `HOST=0.0.0.0 ./start.sh`（或 `HOST=0.0.0.0 .venv/bin/python server.py`）启动，并且只在可信网络中
+> 暴露——应用没有登录态，能连上端口的人都可以改设置或使用你配置的 Key。Docker 镜像与 npm 启动器会
+> 自动设置 `HOST`。
+
 **第二步 — 配置 API Key**
 
 前往 [Agnes AI](https://platform.agnes-ai.com) 获取免费 API Key，然后二选一：

@@ -883,7 +883,9 @@ class TestSaveEndpoint:
         monkeypatch.setattr(config_routes, "save_text_provider", lambda p: saved.update(p=p))
         monkeypatch.setattr(
             config_routes, "load_config",
-            lambda: {"text_providers": [{"provider": "p1", "api_key": "sk-stored"}]},
+            lambda: {"text_providers": [
+                {"provider": "p1", "base_url": "https://x", "api_key": "sk-stored"},
+            ]},
         )
         resp = client.post(
             "/api/config/text-providers",
@@ -891,6 +893,26 @@ class TestSaveEndpoint:
         )
         assert resp.status_code == 200
         assert saved["p"].api_key == "sk-stored"
+
+    def test_save_changed_base_url_requires_new_key(self, client, monkeypatch):
+        """换 Base URL 且未给新 key → 422，绝不把旧 key 发往新地址（issue #221）。"""
+        saved = {}
+        monkeypatch.setattr(config_routes, "save_text_provider", lambda p: saved.update(p=p))
+        monkeypatch.setattr(
+            config_routes, "load_config",
+            lambda: {"text_providers": [
+                {"provider": "p1", "base_url": "https://old", "api_key": "sk-stored"},
+            ]},
+        )
+        resp = client.post(
+            "/api/config/text-providers",
+            data={
+                "provider": "p1", "api": API_OPENAI,
+                "base_url": "https://attacker.example", "api_key": "",
+            },
+        )
+        assert resp.status_code == 422
+        assert "saved" not in saved
 
     def test_save_empty_key_without_existing_keeps_empty(self, client, monkeypatch):
         saved = {}

@@ -204,7 +204,7 @@ def test_runtime_settings_defaults(monkeypatch):
     for k in ("HOST", "PORT", "AGNES_SUBTITLE_ASS", "AGNES_VIDEO_POLL_TIMEOUT"):
         monkeypatch.delenv(k, raising=False)
     s = get_settings()
-    assert s.host == "0.0.0.0"
+    assert s.host == "127.0.0.1"
     assert s.port == 8765
     assert s.agnes_subtitle_ass is True
     assert s.agnes_video_poll_timeout == 1800

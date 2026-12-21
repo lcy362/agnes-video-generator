@@ -24,6 +24,8 @@ services:
       - "8765:8765"
     environment:
       - AGNES_API_KEY=${AGNES_API_KEY:-}
+      # 容器内监听所有接口（源码启动默认只听 127.0.0.1）
+      - HOST=0.0.0.0
     volumes:
       # 工作空间（任务目录、final_video.mp4、uploads/）
       - ./agnes_data/working:/app/.working_dir

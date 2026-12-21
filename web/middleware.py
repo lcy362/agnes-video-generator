@@ -1,9 +1,17 @@
 """web.middleware — HTTP 请求级中间件（v7.0）。
 
-目前只承载一个中间件：``LangContextMiddleware``，把前端注入的
+承载两个中间件：
+
+``LangContextMiddleware`` 把前端注入的
 ``X-Agnes-UI-Lang`` 头（或 ``Accept-Language`` 兜底）写入
 ``core.i18n_backend.current_lang`` ContextVar，供同请求生命周期内的
 ``HTTPException(detail=translate(...))`` 与短同步代码读取。
+
+``OriginGuardMiddleware`` 拒绝跨源的状态变更请求（issue #221）：应用默认无
+登录态，若浏览器里的第三方页面能对 ``http://127.0.0.1:8765`` 发 form POST，
+就能改配置或借服务端把已保存的 Key 发往外部地址。这里按 ``Origin`` /
+``Sec-Fetch-Site`` / ``Referer`` 做同源校验；不带这些头的非浏览器客户端
+（curl、SDK、npx 启动器）保持可用。
 
 **异步 Pipeline 不走这里**：任务在后台协程里跑，请求上下文早已切走，
 Pipeline 通过 ``BaseTaskState.ui_language``（任务创建时落盘）拿到语言。
@@ -11,10 +19,11 @@ Pipeline 通过 ``BaseTaskState.ui_language``（任务创建时落盘）拿到�
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlsplit
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 from core.i18n_backend import (
@@ -26,7 +35,100 @@ from core.i18n_backend import (
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["LangContextMiddleware", "extract_request_lang"]
+__all__ = [
+    "LangContextMiddleware",
+    "OriginGuardMiddleware",
+    "extract_request_lang",
+]
+
+_STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def _origin_of(url: str) -> str:
+    """把 URL / Origin 归一成 ``scheme://host[:port]``（小写、无尾斜杠）。"""
+    try:
+        parts = urlsplit((url or "").strip())
+        port = parts.port
+    except ValueError:
+        return ""
+    if not parts.scheme or not parts.netloc:
+        return ""
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    if not host:
+        return ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    if port and not ((scheme == "http" and port == 80) or (scheme == "https" and port == 443)):
+        host = f"{host}:{port}"
+    return f"{scheme}://{host}"
+
+
+class OriginGuardMiddleware(BaseHTTPMiddleware):
+    """拒绝跨源的状态变更请求（CSRF 防线，默认对无 Origin 的客户端放行）。
+
+    浏览器的跨站 form POST 会带 ``Origin``（现代浏览器另有
+    ``Sec-Fetch-Site: cross-site``）。只要来源不属于「本请求的 Host」或显式
+    白名单，就返回 403。非浏览器客户端（curl / python requests / npx 启动器）
+    通常不带这些头，行为不变。
+
+    反向代理改写 Host、或前后端分域部署时，用 ``AGNES_ALLOWED_ORIGINS``
+    （逗号分隔）列出浏览器实际使用的源；``AGNES_CORS_ORIGINS`` 里的源同样放行。
+    """
+
+    def __init__(
+        self, app: ASGIApp, allowed_origins: list[str] | tuple[str, ...] | None = None,
+    ) -> None:
+        super().__init__(app)
+        self._allowed = {
+            origin
+            for origin in (_origin_of(o) for o in (allowed_origins or []))
+            if origin
+        }
+
+    def _same_origin_candidates(self, request: Request) -> set[str]:
+        host = (request.headers.get("host") or "").strip().lower()
+        if not host:
+            return set()
+        # 反向代理可能终止 TLS：http/https 两种都视为本请求的同源候选。
+        schemes = {"http", "https"}
+        forwarded = (request.headers.get("x-forwarded-proto") or "").lower()
+        if forwarded in schemes:
+            schemes.add(forwarded)
+        return {
+            origin
+            for origin in (_origin_of(f"{scheme}://{host}") for scheme in schemes)
+            if origin
+        }
+
+    def _is_cross_origin(self, request: Request) -> bool:
+        allowed = set(self._allowed) | self._same_origin_candidates(request)
+        origin = (request.headers.get("origin") or "").strip()
+        if origin:
+            # "null"（sandbox iframe / file://）永远不放行写请求。
+            return _origin_of(origin) not in allowed
+        if (request.headers.get("sec-fetch-site") or "").strip().lower() == "cross-site":
+            return True
+        referer = (request.headers.get("referer") or "").strip()
+        if referer:
+            return _origin_of(referer) not in allowed
+        return False
+
+    async def dispatch(self, request: Request, call_next) -> Response:  # noqa: D401
+        if request.method.upper() in _STATE_CHANGING_METHODS and self._is_cross_origin(request):
+            logger.warning(
+                "[Security] Blocked cross-origin %s %s (origin=%r, referer=%r, sec-fetch-site=%r)",
+                request.method,
+                request.url.path,
+                request.headers.get("origin"),
+                request.headers.get("referer"),
+                request.headers.get("sec-fetch-site"),
+            )
+            return JSONResponse(
+                {"detail": "Cross-origin state-changing request blocked"},
+                status_code=403,
+            )
+        return await call_next(request)
 
 
 def extract_request_lang(request: Request) -> str:

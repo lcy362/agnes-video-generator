@@ -386,6 +386,10 @@ CATALOG: Dict[str, Dict[str, str]] = {
         "zh": "模型探测失败：请检查 Base URL / API Key 与网络后重试",
         "en": "Model probe failed. Check the Base URL, API Key, and your network, then retry.",
     },
+    "provider.probe_http_status": {
+        "zh": "上游返回 HTTP {status}（响应内容已省略）",
+        "en": "Upstream returned HTTP {status} (response body omitted)",
+    },
 
     # ── P1 流水线进度消息（core/pipelines/* + core/screenwriter，v7.0 backend i18n 收尾批次）──
     "progress.simple.start": {
@@ -1107,6 +1111,16 @@ CATALOG: Dict[str, Dict[str, str]] = {
     "config.base_url_empty": {
         "zh": "base_url 不能为空",
         "en": "base_url can't be empty",
+    },
+    "config.stored_key_base_mismatch": {
+        "zh": "已保存的 API Key 只会发往它原来保存的 Base URL；更换地址请一并填写新的 API Key",
+        "en": "A stored API key is only sent to the Base URL it was saved with. "
+              "Provide a new API key when changing the address.",
+    },
+    "config.base_url_change_requires_key": {
+        "zh": "修改 Base URL 时必须重新填写 API Key（不会把已保存的 Key 发往新地址）",
+        "en": "Re-enter the API key when changing the Base URL "
+              "(a stored key is never sent to a new address).",
     },
     "config.provider_empty": {
         "zh": "provider 不能为空",

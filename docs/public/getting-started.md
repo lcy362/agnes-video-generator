@@ -25,6 +25,12 @@ python3 -m venv .venv
 .venv/bin/python server.py
 ```
 
+> **🔒 Local-only by default.** Recent versions listen on `127.0.0.1` only, so other
+> machines cannot reach it. If you deliberately want LAN access, start it with
+> `HOST=0.0.0.0 ./start.sh` (or `HOST=0.0.0.0 .venv/bin/python server.py`) and only expose it on
+> a network you trust — the app has no login, and anyone who can reach the port can change settings
+> or use your configured keys. The Docker image and the npm launcher set `HOST` for you.
+
 **Step 2 — Configure API Key**
 
 Get a free API key from [Agnes AI](https://platform.agnes-ai.com), then choose one of two ways:
@@ -205,4 +211,3 @@ the next use. Config, workspace, outputs and logs live in that same data root.
 > "My task `4de1bcd26fda` failed — find out why and tell me if it is worth fixing."
 
 **[Star flint on GitHub ⭐](https://github.com/lcy362/flint)**
-

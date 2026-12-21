@@ -187,6 +187,12 @@ What to do instead:
 
 We hide such comments as spam when we find them. If you see one, please report it to GitHub as abuse.
 
+### Can I open the app from another device? Is it safe to expose it?
+
+Not by default. Recent versions listen on `127.0.0.1` only, so other machines cannot connect. To use it from a phone or another computer on your LAN, start it with `HOST=0.0.0.0` (Docker publishes the port explicitly; the npm launcher also has `--host`).
+
+The app has **no login**. Anyone who can reach the port can change settings, use your configured API keys and spend their quota. Only do this on a network you trust. For anything beyond your own LAN, put it behind a reverse proxy that adds authentication and HTTPS, and set `AGNES_ALLOWED_ORIGINS` if the proxy rewrites the `Host` header. See [SECURITY.md](../../SECURITY.md) for details.
+
 ### How do I get help or report issues?
 
 Feedback is available both in-app and on the official site:
