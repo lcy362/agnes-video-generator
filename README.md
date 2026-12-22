@@ -176,7 +176,9 @@ If you find this project helpful, here are a few ways to support its continued d
 
 ## Published example — first and last frames
 
-First and last frame is a general mode: two stills, and a prompt for the motion between them. On 17 December 2026, Adel Khan ([@whyyadel](https://www.instagram.com/whyyadel/)) published [this Instagram reel](https://www.instagram.com/reel/DhC1bmqCHFz/), an anime fight made that way with Agnes Video Generator, then joined in CapCut. Steps and example prompts: [first and last frame guide](https://video.lichuanyang.top/en/guides/first-last-frame).
+First and last frame is a general mode: two stills, and a prompt for the motion between them. On 17 December 2026, Adel Khan ([@whyyadel](https://www.instagram.com/whyyadel/)) published [this Instagram reel](https://www.instagram.com/reel/DhC1bmqCHFz/), an anime fight made that way with Agnes Video Generator, then joined in CapCut. Later community posts use the same mode. Commenting FREE, VIDEO, or ANIME is optional. The tool stays free; there is no trial period. Steps and example prompts: [first and last frame guide](https://video.lichuanyang.top/en/guides/first-last-frame). If you came from Instagram, open the [browser workspace](https://video.lichuanyang.top/en/demo). GitHub issues are for bugs; pasting a prompt here does not start a generation.
+
+On 21 December 2026, [AlphaSignal reported](https://alphasignal.ai/repo/agnes-video-generator-turns-text-into-free-watermark-free-720p-clips) that this repository was trending on GitHub’s Python charts. The repository is MIT-licensed. As of 22 December 2026 it had 1,271 stars and 428 forks.
 
 ## 🎥 Demo
 

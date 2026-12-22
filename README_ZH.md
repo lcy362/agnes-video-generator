@@ -166,7 +166,9 @@ Agnes Video Generator 完全免费且开源，**本项目绝不会提供付费�
 
 ## 已公开的例子：首尾帧
 
-首尾帧是通用模式：两张静帧，加上中间的动作。2026-12-17，Adel Khan（[@whyyadel](https://www.instagram.com/whyyadel/)）用 Agnes Video Generator 按这个做法公开了[这条 Instagram Reel](https://www.instagram.com/reel/DhC1bmqCHFz/)，内容是一条动漫打斗，并在 CapCut 里拼接。步骤和示例提示词：[首尾帧指南](https://video.lichuanyang.top/zh/guides/first-last-frame)。
+首尾帧是通用模式：两张静帧，加上中间的动作。2026-12-17，Adel Khan（[@whyyadel](https://www.instagram.com/whyyadel/)）用 Agnes Video Generator 按这个做法公开了[这条 Instagram Reel](https://www.instagram.com/reel/DhC1bmqCHFz/)，内容是一条动漫打斗，并在 CapCut 里拼接。后来还有其他社区帖使用同一套做法。评论 FREE、VIDEO 或 ANIME 都不是必须步骤。产品一直免费，没有试用期。步骤和示例提示词：[首尾帧指南](https://video.lichuanyang.top/zh/guides/first-last-frame)。如果从 Instagram 过来，打开[浏览器创作台](https://video.lichuanyang.top/zh/demo)。GitHub Issue 只收故障；把提示词贴进来不会开始生成。
+
+2026-12-21，[AlphaSignal 报道](https://alphasignal.ai/repo/agnes-video-generator-turns-text-into-free-watermark-free-720p-clips)该仓库登上 GitHub Python 热门榜。仓库是 MIT 许可。截至 2026-12-22，仓库有 1,271 个 star、428 个 fork。
 
 ## 🎥 Demo
 
