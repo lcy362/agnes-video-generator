@@ -76,7 +76,7 @@ schema.org 结构化数据，供搜索引擎与 AI 引擎索引。GitHub 不会�
 
 <p align="center">
   <b>官网可以在线试用，打开就能用，不用安装。</b><br>
-  进入 <a href="https://video.lichuanyang.top"><b>video.lichuanyang.top</b></a>，在浏览器里输入提示词，直接生成并导出免费 AI 视频。无需注册、无需显卡、不用自己部署。这是已上线的网页版成品，不是体验版或 Beta。<br>
+  进入 <a href="https://video.lichuanyang.top/zh/demo?tab=simple&utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=hero_demo"><b>video.lichuanyang.top</b></a>，在浏览器里输入提示词，直接生成并导出免费 AI 视频。首次使用请先在 Agnes AI 平台领取免费 API Key。无需本站账号、显卡或安装软件。这是已上线的网页版成品，不是体验版或 Beta。<br>
   <sub><a href="https://lichuanyang.top/posts/22470/">博客文章（中文）</a> · <a href="https://lichuanyang.top/en/posts/22470/">Blog (English)</a></sub>
 </p>
 
@@ -88,8 +88,8 @@ schema.org 结构化数据，供搜索引擎与 AI 引擎索引。GitHub 不会�
 
 | 方式 | 是什么 | 你实际要做什么 | 链接 |
 |------|--------|--------------|------|
-| **① 下载版**（源产品 · 自托管完整版） | 部署在自己机器上的完整开源应用：TTS 配音、自动字幕、数字人、图生视频、关键帧、文章成片、断点续传、22 语言 Web 界面 | **自托管，但安装很简单**：`npx free-short-video` / Docker / `start.sh` 一条命令启动，之后全程图形界面操作。**不需要强动手能力，也不需要命令行经验** | [GitHub](https://github.com/lcy362/agnes-video-generator) · [安装指南](https://video.lichuanyang.top/zh/guides/getting-started) |
-| **② 网页版**（在线创作台） | 浏览器内三 tab 工作台（图像 / 单镜头短片 / 多镜头故事），直接生成并导出 MP4 | **零安装、零配置、无需注册、无需部署**：打开页面就能用。已正式上线、可直接出片，不是 Beta、不是在建项目 | [video.lichuanyang.top/zh/demo](https://video.lichuanyang.top/zh/demo) · [/zh/studio](https://video.lichuanyang.top/zh/studio) |
+| **① 下载版**（源产品 · 自托管完整版） | 部署在自己机器上的完整开源应用：TTS 配音、自动字幕、数字人、图生视频、关键帧、文章成片、断点续传、22 语言 Web 界面 | **自托管，但安装很简单**：`npx free-short-video` / Docker / `start.sh` 一条命令启动，之后全程图形界面操作。**不需要强动手能力，也不需要命令行经验** | [GitHub](https://github.com/lcy362/agnes-video-generator) · [安装指南](https://video.lichuanyang.top/zh/guides/getting-started?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=getting_started) |
+| **② 网页版**（在线创作台） | 浏览器内三 tab 工作台（图像 / 单镜头短片 / 多镜头故事），直接生成并导出 MP4 | **无需安装或注册本站账号**：首次使用时粘贴免费的 Agnes AI API Key。已正式上线、可直接出片，不是 Beta、不是在建项目 | [video.lichuanyang.top/zh/demo](https://video.lichuanyang.top/zh/demo?tab=simple&utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=web_demo) · [/zh/studio](https://video.lichuanyang.top/zh/studio?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=web_studio) · [领取 Key](https://video.lichuanyang.top/zh/guides/api-key?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=key_guide) |
 | **③ `agnes-video` Agent 技能**（补充渠道） | AI Agent 跑完**全流程**：装服务、生成视频、交付成片、排查失败，还能为真正的缺陷提 PR | **一条命令装好技能**，之后只描述想要的结果，不用记命令和参数 | [技能库仓库](https://github.com/lcy362/agnes-video-generator-skills) · [Flint](https://github.com/lcy362/flint) |
 
 国内镜像：[Gitee](https://gitee.com/sandgrid/agnes-video-generator)。Issue、PR 和 Star 仍在 GitHub。
@@ -166,13 +166,13 @@ Agnes Video Generator 完全免费且开源，**本项目绝不会提供付费�
 
 ## 已公开的例子：首尾帧
 
-首尾帧是通用模式：两张静帧，加上中间的动作。2026-12-17，Adel Khan（[@whyyadel](https://www.instagram.com/whyyadel/)）用 Agnes Video Generator 按这个做法公开了[这条 Instagram Reel](https://www.instagram.com/reel/DhC1bmqCHFz/)，内容是一条动漫打斗，并在 CapCut 里拼接。后来还有其他社区帖使用同一套做法。评论 FREE、VIDEO 或 ANIME 都不是必须步骤。产品一直免费，没有试用期。步骤和示例提示词：[首尾帧指南](https://video.lichuanyang.top/zh/guides/first-last-frame)。如果从 Instagram 过来，打开[浏览器创作台](https://video.lichuanyang.top/zh/demo)。GitHub Issue 只收故障；把提示词贴进来不会开始生成。
+首尾帧是通用模式：两张静帧，加上中间的动作。2026-12-17，Adel Khan（[@whyyadel](https://www.instagram.com/whyyadel/)）用 Agnes Video Generator 按这个做法公开了[这条 Instagram Reel](https://www.instagram.com/reel/DhC1bmqCHFz/)，内容是一条动漫打斗，并在 CapCut 里拼接。后来还有其他社区帖使用同一套做法。评论 FREE、VIDEO 或 ANIME 都不是必须步骤。产品一直免费，没有试用期。步骤和示例提示词：[首尾帧指南](https://video.lichuanyang.top/zh/guides/first-last-frame?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=keyframe_guide)。如果从 Instagram 过来，打开[浏览器创作台](https://video.lichuanyang.top/zh/demo?tab=simple&utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=keyframe_demo)。GitHub Issue 只收故障；把提示词贴进来不会开始生成。
 
 2026-12-21，[AlphaSignal 报道](https://alphasignal.ai/repo/agnes-video-generator-turns-text-into-free-watermark-free-720p-clips)该仓库登上 GitHub Python 热门榜。仓库是 MIT 许可。截至 2026-12-22，仓库有 1,271 个 star、428 个 fork。
 
 ## 🎥 Demo
 
-以下 3 条来自[官网作品库](https://video.lichuanyang.top/zh/showcase)最新一批（2026-11-09 发布），都是在简单视频模式下一句提示词直出，没有剪辑与合成。
+以下 3 条来自[官网作品库](https://video.lichuanyang.top/zh/showcase?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=showcase)最新一批（2026-11-09 发布），都是在简单视频模式下一句提示词直出，没有剪辑与合成。
 
 ### 1. 冷调走廊｜极近怼脸后拉
 
@@ -192,7 +192,7 @@ Agnes Video Generator 完全免费且开源，**本项目绝不会提供付费�
 
 [![红色片场 — 演示](https://img.shields.io/badge/%E2%96%B6%20%E5%9C%A8%E5%AE%98%E7%BD%91%E8%A7%82%E7%9C%8B-8A2BE2?style=for-the-badge)](https://video.lichuanyang.top/zh/showcase/ab-12-red-studio-perfume-ad)
 
-<sub>更多作品：[video.lichuanyang.top/showcase](https://video.lichuanyang.top/zh/showcase)</sub>
+<sub>更多作品：[video.lichuanyang.top/showcase](https://video.lichuanyang.top/zh/showcase?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=showcase)</sub>
 
 ## 为什么选择 Agnes Video Generator？
 
@@ -223,7 +223,7 @@ Agnes Video Generator 完全免费且开源，**本项目绝不会提供付费�
 
 **免费 AI 视频生成器真的免费吗？** 是的。本项目 MIT 开源，没有付费档、积分包或按秒计费。所有模型调用走 Agnes AI 的免费模型，你只需在 [Agnes AI](https://platform.agnes-ai.com) 申请一个免费 API Key。
 
-**「免注册、无限制」是真的吗？需要信用卡吗？** 本项目本身无需注册账号、无需订阅、无需信用卡。网页版零安装打开即用，下载版一条命令装好——两种都不需要技术门槛；另有 Agent 技能可代跑全流程。调用上游模型需要一个免费的 Agnes AI API Key；项目侧不保存你的 Key，也不设按用户配额。
+**需要注册或绑定信用卡吗？** 网页版无需安装、注册本站账号或提供信用卡。首次使用需在 Agnes AI 平台领取免费 API Key。浏览器将 Key 保存在本机，并发给所选服务商用于验证和生成。
 
 **免费 AI 视频生成工具支持文生视频、图生视频吗？** 支持。单镜头短片可用文字、图片、首尾帧，Flash 最多 5 张参考图（2.5 最多 8 张）以及参考音频；一键预设为 `agnes-video-2.5-flash` / 5 秒 / 16:9 / 720P。
 
