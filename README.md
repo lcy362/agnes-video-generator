@@ -76,7 +76,7 @@ schema.org structured data for SEO/GEO indexing. GitHub does not execute this sc
 
 <p align="center">
   <b>The official website is live — try it in the browser, nothing to install.</b><br>
-  Open <a href="https://video.lichuanyang.top"><b>video.lichuanyang.top</b></a>, type a prompt, and export a free AI video. No signup, no GPU, no server of your own. This is the finished Web Version, not a demo.<br>
+  Open <a href="https://video.lichuanyang.top/en/demo?tab=simple&utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=hero_demo"><b>video.lichuanyang.top</b></a>, type a prompt, and export a free AI video. First, get a free API key from Agnes AI. No site account, GPU or installation required. This is the finished Web Version, not a demo.<br>
   <sub><a href="https://lichuanyang.top/posts/22470/">博客文章（中文）</a> · <a href="https://lichuanyang.top/en/posts/22470/">Blog (English)</a></sub>
 </p>
 
@@ -88,8 +88,8 @@ schema.org structured data for SEO/GEO indexing. GitHub does not execute this sc
 
 | Way | What it is | What you actually need to do | Link |
 |-----|------------|------------------------------|------|
-| **① Downloadable Version** (self-hosted full app, this project) | The complete open-source app on your own machine: TTS narration, auto subtitles, digital anchor, image-to-video, keyframes, manuscript-to-video, checkpoint resume, 22-language Web UI | **Self-hosted, but simple to install** — one command (`npx free-short-video`, Docker or `start.sh`), then a Web UI takes over. **No technical background, no command-line experience, no "strong DIY skills" required.** | [GitHub](https://github.com/lcy362/agnes-video-generator) · [Getting Started](https://video.lichuanyang.top/en/guides/getting-started) |
-| **② Web Version** (Online Creator / FreeShortVideo Studio) | The live three-tab online creator — image, single-shot clip and multi-shot story — generates and exports an MP4 in a browser tab | **No install, no signup, no setup, no server of your own**: open the page and generate. Production-ready and publicly usable, not a beta or a work in progress | [video.lichuanyang.top/demo](https://video.lichuanyang.top/en/demo) · [/studio](https://video.lichuanyang.top/en/studio) |
+| **① Downloadable Version** (self-hosted full app, this project) | The complete open-source app on your own machine: TTS narration, auto subtitles, digital anchor, image-to-video, keyframes, manuscript-to-video, checkpoint resume, 22-language Web UI | **Self-hosted, but simple to install** — one command (`npx free-short-video`, Docker or `start.sh`), then a Web UI takes over. **No technical background, no command-line experience, no "strong DIY skills" required.** | [GitHub](https://github.com/lcy362/agnes-video-generator) · [Getting Started](https://video.lichuanyang.top/en/guides/getting-started?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=getting_started) |
+| **② Web Version** (Online Creator / FreeShortVideo Studio) | The live three-tab online creator — image, single-shot clip and multi-shot story — generates and exports an MP4 in a browser tab | **No installation or site account**: paste your free Agnes AI API key to start. Production-ready and publicly usable, not a beta or a work in progress | [video.lichuanyang.top/demo](https://video.lichuanyang.top/en/demo?tab=simple&utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=web_demo) · [/studio](https://video.lichuanyang.top/en/studio?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=web_studio) · [Get a free key](https://video.lichuanyang.top/en/guides/api-key?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=key_guide) |
 | **③ `agnes-video` agent skill** (supplementary channel) | An AI agent runs the **entire pipeline**: installs the service, generates the video, delivers the file, diagnoses failures and can open a PR for a real defect | Install one skill with one command, then just describe the outcome — no commands or flags to remember | [Skill repository](https://github.com/lcy362/agnes-video-generator-skills) · [Flint](https://github.com/lcy362/flint) |
 
 Mainland China mirror: [Gitee](https://gitee.com/sandgrid/agnes-video-generator). Issues, PRs and stars stay on GitHub.
@@ -176,13 +176,13 @@ If you find this project helpful, here are a few ways to support its continued d
 
 ## Published example — first and last frames
 
-First and last frame is a general mode: two stills, and a prompt for the motion between them. On 17 December 2026, Adel Khan ([@whyyadel](https://www.instagram.com/whyyadel/)) published [this Instagram reel](https://www.instagram.com/reel/DhC1bmqCHFz/), an anime fight made that way with Agnes Video Generator, then joined in CapCut. Later community posts use the same mode. Commenting FREE, VIDEO, or ANIME is optional. The tool stays free; there is no trial period. Steps and example prompts: [first and last frame guide](https://video.lichuanyang.top/en/guides/first-last-frame). If you came from Instagram, open the [browser workspace](https://video.lichuanyang.top/en/demo). GitHub issues are for bugs; pasting a prompt here does not start a generation.
+First and last frame is a general mode: two stills, and a prompt for the motion between them. On 17 December 2026, Adel Khan ([@whyyadel](https://www.instagram.com/whyyadel/)) published [this Instagram reel](https://www.instagram.com/reel/DhC1bmqCHFz/), an anime fight made that way with Agnes Video Generator, then joined in CapCut. Later community posts use the same mode. Commenting FREE, VIDEO, or ANIME is optional. The tool stays free; there is no trial period. Steps and example prompts: [first and last frame guide](https://video.lichuanyang.top/en/guides/first-last-frame?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=keyframe_guide). If you came from Instagram, open the [browser workspace](https://video.lichuanyang.top/en/demo?tab=simple&utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=keyframe_demo). GitHub issues are for bugs; pasting a prompt here does not start a generation.
 
 On 21 December 2026, [AlphaSignal reported](https://alphasignal.ai/repo/agnes-video-generator-turns-text-into-free-watermark-free-720p-clips) that this repository was trending on GitHub’s Python charts. The repository is MIT-licensed. As of 22 December 2026 it had 1,271 stars and 428 forks.
 
 ## 🎥 Demo
 
-Three clips from the most recent batch on the [official showcase](https://video.lichuanyang.top/en/showcase). Each one was generated from a single prompt in simple video mode — no editing, no compositing.
+Three clips from the most recent batch on the [official showcase](https://video.lichuanyang.top/en/showcase?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=showcase). Each one was generated from a single prompt in simple video mode — no editing, no compositing.
 
 ### 1. Cold Corridor — Dolly Back From an Extreme Closeup
 
@@ -202,7 +202,7 @@ Three clips from the most recent batch on the [official showcase](https://video.
 
 [![Red Studio — Demo](https://img.shields.io/badge/%E2%96%B6%20Watch%20on%20Showcase-8A2BE2?style=for-the-badge)](https://video.lichuanyang.top/en/showcase/ab-12-red-studio-perfume-ad)
 
-<sub>Browse the full gallery: [video.lichuanyang.top/showcase](https://video.lichuanyang.top/en/showcase)</sub>
+<sub>Browse the full gallery: [video.lichuanyang.top/showcase](https://video.lichuanyang.top/en/showcase?utm_source=github&utm_medium=referral&utm_campaign=readme&utm_content=showcase)</sub>
 
 ## Why Agnes Video Generator?
 
@@ -233,7 +233,7 @@ Vendor plans change frequently — check each vendor's current pricing. This pro
 
 **Is this AI video generator really free?** Yes. The app is MIT-licensed with no paid tier, no credits and no per-second billing. All model calls use Agnes AI's free models; you supply one free API key from [Agnes AI](https://platform.agnes-ai.com).
 
-**Do I need to sign up or a credit card for a free AI video generator with no sign up?** There is no account, subscription or credit card for this project. You can start in the browser with zero install, let an AI agent run the whole pipeline, or self-host with one command — none of the three needs technical skills. You do need a free Agnes AI API key to call the upstream models; no key is stored on any server of this project.
+**Do I need an account or a credit card?** The web app needs no installation, site account or credit card. Get a free API key from the Agnes AI platform first. Your browser saves the key locally and sends it to the selected provider for verification and generation.
 
 **Can I generate a free AI video from text or from an image?** Yes. Single-shot clip supports text-to-video, image-to-video, first/last frames, up to 5 reference images on Flash (8 on 2.5) and reference audio. The one-click preset is `agnes-video-2.5-flash` / 5 s / 16:9 / 720P.
 
