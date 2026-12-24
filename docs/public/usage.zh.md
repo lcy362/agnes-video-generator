@@ -21,13 +21,15 @@ export AGNES_API_KEY="your-api-key"
 
 ### 切换方式
 
-1. 打开**设置 → 模型档位**。
+1. 打开**设置 → 供应商管理 → Infistar**。
 2. 填入 Infistar 的 API Key，选好文本 / 图片 / 视频模型（可填其模型目录中的任意 ID），点**测试连接**（只读的 `GET /v1/models`，不产生任何生成费用）。
 3. 保存后点「付费档 · Infistar」卡片即完成切换。
 
 任务卡与进度页都会标注这一单走的是哪一档，结果来源随时可查。切回免费档只需一次点击，且永远不需要填任何 Key。
 
 > **Infistar 是第三方付费服务。** 你的 Key 只存本地，不会上传到我方任何服务端，也绝不会被发往 Agnes 的端点（反之亦然）。免费档、免费下载与全部免费功能完全不受影响。
+
+> 📘 **完整流程与模型推荐**：[Infistar 付费档：使用流程与模型推荐](https://video.lichuanyang.top/zh/guides/infistar-paid-models)（[Wiki 版](https://github.com/lcy362/agnes-video-generator/wiki/Infistar-Paid-Models.zh)）——注册领 ¥5 体验金、配 Key、测试连接、按类型选模型，附 8 个合作方精选模型的参考价（以 infistar.cc 模型页为准）。
 
 ## 2. 选择视频模式
 

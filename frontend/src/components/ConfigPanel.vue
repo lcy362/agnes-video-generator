@@ -8,7 +8,7 @@ import { useGa } from '@/composables/useGa'
 import { useVideoModelCaps } from '@/composables/useVideoModelCaps'
 import { useToast } from '@/composables/useToast'
 import { useModalA11y } from '@/composables/useModalA11y'
-import { FREE_TOKENS_GUIDE_URL, GITHUB_REPO } from '@/utils/feedback'
+import { FREE_TOKENS_GUIDE_URL, INFISTAR_GUIDE_URL, GITHUB_REPO } from '@/utils/feedback'
 import { stripEmoji } from '@/utils/text'
 import MozhenzhenEntry from '@/components/shared/MozhenzhenEntry.vue'
 // 无 Key 时的三步引导缩略图（与官网 studio 引导同一套素材，避免两处口径漂移）
@@ -637,6 +637,17 @@ watch(() => appState.longTaskSettings, syncLongTaskSettings, { deep: true, immed
             class="text-accent underline underline-offset-2"
             @click="trackPartner('config_card')"
           >{{ t('laneRegister') }}</a>
+        </p>
+
+        <!-- 文档入口（2026-12-24）：官网「使用流程 + 模型推荐」，帮用户跑通首次付费 -->
+        <p class="mt-1 text-[10px] leading-tight text-muted">
+          <a
+            :href="INFISTAR_GUIDE_URL"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-accent underline underline-offset-2"
+            data-track="infistar_guide"
+          >{{ t('infistarGuideLink') }}</a>
         </p>
 
         <details class="mt-2" :open="!laneInfistarConfigured">

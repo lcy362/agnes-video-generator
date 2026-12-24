@@ -21,13 +21,15 @@ The tool ships with **two model tiers**. The default is the **free Agnes tier**;
 
 ### Switching
 
-1. Open **Settings → Model tier**.
+1. Open **Settings → Provider management → Infistar**.
 2. Paste your Infistar API key, pick the text / image / video models (any model ID from their catalogue works), then click **Test connection** (a read-only `GET /v1/models` call — it costs nothing).
 3. Save, then click the **Paid · Infistar** card to switch.
 
 Every task card and the progress header shows which tier the task is running on, so you can always tell where a result came from. Switching back to the free tier is one click, and it never requires a key.
 
 > **Infistar is a third-party paid service.** Your key is stored locally only, is never sent to any server of ours, and is never sent to the Agnes endpoints (and vice versa). The free tier, the free download and every free feature are unaffected.
+
+> 📘 **Full walkthrough & model picks**: [Infistar Paid Tier: Setup Walkthrough & Model Picks](https://video.lichuanyang.top/en/guides/infistar-paid-models) ([Wiki version](https://github.com/lcy362/agnes-video-generator/wiki/Infistar-Paid-Models)) — the ¥5 sign-up credit, key setup, connection test and per-type model choices, with reference prices for 8 partner-curated models (the infistar.cc model pages are authoritative).
 
 ## 2. Choose a Video Mode
 

@@ -1369,33 +1369,40 @@ INFISTAR_BASE_URL_OPTIONS = (
 #: 默认 Base URL —— 全球站
 DEFAULT_INFISTAR_BASE_URL = INFISTAR_BASE_URL_OPTIONS[0]
 
-#: 各类型 Infistar 默认模型（首期精选，可在设置里改）
+#: 各类型 Infistar 默认模型（首期精选，可在设置里改）。
+#: 2026-12-24 与合作方推荐对齐：图像用按张计费的 gpt-image-2.5-flare（批量分镜最省），
+#: 视频用原生 /v1/videos 端点的 doubao-seedance-2.0-mini（能力矩阵已确认端点形状）。
 INFISTAR_DEFAULT_MODELS = {
     "text": "deepseek-v4.1-flash",
-    "image": "gpt-image-2",
-    "video": "jimeng-video-3.0",
+    "image": "gpt-image-2.5-flare",
+    "video": "doubao-seedance-2.0-mini",
 }
 
-#: 首期候选模型（下拉开箱内容；用户仍可填任意模型 ID）
+#: 首期候选模型（下拉开箱内容；用户仍可填任意模型 ID）。
+#: 2026-12-24 并入 Infistar 官方推荐的 8 个模型并置顶（付费转化优化，配套文档
+#: 官网 /guides/infistar-paid-models 与 Wiki Infistar-Paid-Models）；
+#: 每类仍控制在 5 个避免选择过载。与网页版 studio-core/lib/lanes.ts 保持一致。
 INFISTAR_MODEL_PRESETS = {
     "text": [
         "deepseek-v4.1-flash",
+        "gemini-3.6-flash",
         "gpt-5-mini",
         "claude-sonnet-5",
         "gemini-3-flash",
     ],
     "image": [
+        "gpt-image-2.5-flare",
+        "gpt-image-2.5-sunburst",
+        "gemini-3.1-flash-lite-image",
         "gpt-image-2",
         "doubao-seedream-5-0-flash",
-        "qwen-image-3.0",
-        "jimeng-image-4.6",
     ],
     "video": [
+        "doubao-seedance-2.0-mini",
+        "wan3.0-video",
+        "happywan",
         "jimeng-video-3.0",
         "minimax-h3",
-        "viduq3-turbo",
-        "kling-3.0-turbo",
-        "doubao-seedance-2.0-mini",
     ],
 }
 

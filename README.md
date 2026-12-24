@@ -305,6 +305,8 @@ More projects by the same author:
 
 > **Infistar is a third-party paid service.** You bring your own Infistar API key and pay Infistar directly at their list price. This project, its free Agnes tier and the free download are **completely unaffected** — you never need an Infistar key to use the tool, and nothing about the free workflow changes. You can switch between the free Agnes tier and the paid Infistar tier at any time in Settings; both work exactly the same way.
 
+> 📘 使用流程与模型推荐 / Setup guide & model picks: [官网指南 / Official guide](https://video.lichuanyang.top/en/guides/infistar-paid-models) · [Wiki](https://github.com/lcy362/agnes-video-generator/wiki/Infistar-Paid-Models) — 注册领 ¥5 体验金、配 Key、选模型的完整流程，附合作方精选模型参考价 / the full ¥5-credit signup, key setup and model-picking walkthrough with partner-curated reference prices.
+
 ---
 
 <a href="https://mozhenzhen.com/go/agnes-video-generator">

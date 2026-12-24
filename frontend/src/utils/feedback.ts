@@ -33,6 +33,8 @@ export const GITHUB_REPO = 'https://github.com/lcy362/agnes-video-generator'
 export const FAQ_URL = 'https://video.lichuanyang.top/faq'
 // 官网「免费 Token / 供应商配置」图文教程（第三方供应商介绍处导流）
 export const FREE_TOKENS_GUIDE_URL = 'https://video.lichuanyang.top/guides/free-tokens'
+// 官网「Infistar 付费档：使用流程与模型推荐」（2026-12-24，付费转化优化）
+export const INFISTAR_GUIDE_URL = 'https://video.lichuanyang.top/guides/infistar-paid-models'
 
 // ── 重试计数（localStorage 持久化） ──
 
