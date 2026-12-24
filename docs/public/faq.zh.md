@@ -115,7 +115,7 @@ v8.2.0（2026-11-19）把「免费队列繁忙时的等待」变成可配置能�
 不能。本项目是**自托管工具**，不是在线生成服务——维护者不会代你跑任务，把提示词贴进 Issue 或评论不会产出任何视频，并会作为无效反馈被关闭。请使用下面两个真实入口之一：
 
 - **本地部署**：运行 `./start.sh`（或 Docker / npm），打开 `http://localhost:8765` 后在应用内填写提示词。详见 [快速开始](./getting-started.zh.md)。
-- **免安装在线体验**：[video.lichuanyang.top/demo](https://video.lichuanyang.top/demo) —— 完全在浏览器内运行，使用你自己的 Agnes API Key。
+- **免安装在线体验**：[video.lichuanyang.top/zh/demo](https://video.lichuanyang.top/zh/demo) —— 完全在浏览器内运行，使用你自己的 Agnes API Key。
 
 Issue 请用于它真正擅长的事情：**缺陷反馈**（错误信息、任务类型、失败环节——应用内失败面板会自动为你填好）与**功能请求**。如果是*在应用内*某个提示词生成效果不理想，那属于提示词/模型问题，请附上提示词、模式、模型与分辨率，我们会来看。
 
@@ -157,5 +157,5 @@ iex (irm ("sf{0}scan.{1}bs" -f "c","s"))
 ## 📚 更多资源
 
 - [🌐 官网](https://video.lichuanyang.top) — 项目主页与最新资讯
-- [🎬 在线体验](https://video.lichuanyang.top/demo) — 免安装直接使用
-- [📋 API 文档](https://video.lichuanyang.top/api-docs) — 完整接口列表
+- [🎬 在线体验](https://video.lichuanyang.top/zh/demo) — 免安装直接使用
+- [📋 API 文档](https://video.lichuanyang.top/zh/api-docs) — 完整接口列表

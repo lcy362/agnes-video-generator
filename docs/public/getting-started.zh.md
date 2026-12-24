@@ -1,6 +1,6 @@
 # 🚀 快速开始
 
-**[🌐 官网](https://video.lichuanyang.top)** | **[🎬 在线体验（免安装）](https://video.lichuanyang.top/demo)** | **[📚 模型文档](https://video.lichuanyang.top/api-docs)**
+**[🌐 官网](https://video.lichuanyang.top/zh)** | **[🎬 在线体验（免安装）](https://video.lichuanyang.top/zh/demo)** | **[📚 模型文档](https://video.lichuanyang.top/zh/api-docs)**
 
 ## 环境要求
 
@@ -186,4 +186,4 @@ cp -R agnes-video-generator-skills/skills/agnes-video <项目>/.agents/skills/  
 
 ---
 
-> 💡 想跳过安装？直接打开 [在线体验](https://video.lichuanyang.top/demo) 免安装使用。
+> 💡 想跳过安装？直接打开 [在线体验](https://video.lichuanyang.top/zh/demo) 免安装使用。

@@ -92,7 +92,7 @@ cp -R /tmp/agnes-skills/skills/agnes-video <项目>/.agents/skills/   # 任何�
 
 | 你想要 | 用什么 |
 |--------|--------|
-| 现在就要一条视频，什么都不装 | [Studio](https://video.lichuanyang.top/studio) —— 浏览器里直接跑 |
+| 现在就要一条视频，什么都不装 | [Studio](https://video.lichuanyang.top/zh/studio) —— 浏览器里直接跑 |
 | 完整功能、数据留在本地 | [部署指南](getting-started.zh.md) —— Docker 或 `./start.sh` |
 | 自己改本项目的代码 | [`AGENTS.md`](../../AGENTS.md) —— 约定、验证、发版流程 |
 

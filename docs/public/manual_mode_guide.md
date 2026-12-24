@@ -132,8 +132,8 @@ scenes(分镜) → references(参考图) → videos(视频片段) → audio(配�
 > 「视频生成工具」下拉、检查点的「🎬 即梦协作」卡片）都带「🧪 试验中」气泡，
 > 旁边给出**官网说明**与**常见问题**链接（按界面语言跳对应语言版本）：
 >
-> - 📖 使用说明：<https://video.lichuanyang.top/guides/jimeng-workflow>
-> - ❓ 常见问题（含 Agnes 503 / `video queue is full` 处理办法）：<https://video.lichuanyang.top/faq/jimeng>
+> - 📖 使用说明：<https://video.lichuanyang.top/zh/guides/jimeng-workflow>
+> - ❓ 常见问题（含 Agnes 503 / `video queue is full` 处理办法）：<https://video.lichuanyang.top/zh/faq/jimeng>
 >
 > 遇到问题请附任务 ID 反馈，欢迎把你用这套流程做出的作品发给我们。
 
