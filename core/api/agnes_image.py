@@ -11,7 +11,7 @@ from typing import List, Optional
 import requests
 
 from core.api.error_collector import collect_error, collect_error_from_exception
-from core.api.key_manager import get_kind_key_ring
+from core.api.key_manager import get_kind_key_ring, request_base_url
 
 
 def get_key_ring(kind: str = "image"):
@@ -19,7 +19,6 @@ def get_key_ring(kind: str = "image"):
     return get_kind_key_ring(kind)
 from core.api.rate_limiter import get_rate_limiter
 from core.api.retry_policy import BusyTracker, busy_delay, fault_delay, is_busy_signal
-from core.config import get_base_url_for_key, uses_infistar
 from utils.image import download_image
 from utils.image_normalizer import normalize_reference_path
 
@@ -203,7 +202,8 @@ class AgnesImageAPI:
         # v8.4：付费档（Infistar）按 OpenAI 兼容口径组包——顶层 size/n 直接给，
         # 参考图走 ``POST /images/edits``（multipart），**不用** Agnes 的
         # ``extra_body.image`` 私有扩展（Infistar 不认这个字段）。
-        infistar = uses_infistar("image")
+        ring = get_key_ring()
+        infistar = bool(getattr(ring, "infistar_base_url", ""))
         payload: dict = {
             "model": model,
             "prompt": prompt,
@@ -245,7 +245,6 @@ class AgnesImageAPI:
         resp = None
         attempt = 0
         rotations = 0
-        ring = get_key_ring()
         max_rotations = len(ring) * max_retries
         # 忙轨（429 / 所有 503）：首跳贴限流 + 固定间隔 + 次数封顶
         busy: BusyTracker | None = None
@@ -256,7 +255,7 @@ class AgnesImageAPI:
                 # 动态超时：第一次 120s，后续逐步增加（图像生成较慢，放宽读超时）
                 read_timeout = _READ_TIMEOUT_BASE_SECONDS * (attempt + 1)
                 key = ring.next()
-                base = get_base_url_for_key(key)
+                base = request_base_url(ring, key)
                 if infistar and reference_image_paths:
                     # 参考图 → /images/edits（multipart 上传原图，文档口径）
                     files, data = self._infistar_edit_form(payload, reference_image_paths)

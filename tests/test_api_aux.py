@@ -131,7 +131,7 @@ class TestRequestWithKeyRotation:
         def requester(url, headers, **kw):
             return resp
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         out = request_with_key_rotation(requester, "/videos", key_ring=self._make_ring())
         assert out.status_code == 200
 
@@ -146,7 +146,7 @@ class TestRequestWithKeyRotation:
             calls["n"] += 1
             return resp429 if calls["n"] == 1 else resp200
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         out = request_with_key_rotation(requester, "/videos", key_ring=self._make_ring())
         assert out.status_code == 200
         assert calls["n"] == 2
@@ -157,7 +157,7 @@ class TestRequestWithKeyRotation:
         def requester(url, headers, **kw):
             raise requests.ConnectionError("down")
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         monkeypatch.setattr("core.api.rate_limiter.time", mock.Mock(sleep=lambda s: None))
         with pytest.raises(requests.ConnectionError):
             request_with_key_rotation(requester, "/videos", key_ring=self._make_ring(), max_retries=1)
@@ -175,7 +175,7 @@ class TestRequestWithKeyRotation:
             calls["n"] += 1
             return resp500 if calls["n"] == 1 else resp200
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         monkeypatch.setattr("core.api.rate_limiter.time", mock.Mock(sleep=lambda s: None))
         out = request_with_key_rotation(requester, "/videos", key_ring=self._make_ring(), max_retries=2)
         assert out.status_code == 200
@@ -191,7 +191,7 @@ class TestRequestWithKeyRotation:
             calls["n"] += 1
             raise requests.Timeout("slow")
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         monkeypatch.setattr("core.api.rate_limiter.time", mock.Mock(sleep=lambda s: None))
         with pytest.raises(requests.Timeout):
             request_with_key_rotation(
@@ -210,7 +210,7 @@ class TestRequestWithKeyRotation:
             calls["n"] += 1
             raise requests.Timeout("slow")
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         monkeypatch.setattr("core.api.rate_limiter.time", mock.Mock(sleep=lambda s: None))
         with pytest.raises(requests.Timeout):
             request_with_key_rotation(
@@ -229,7 +229,7 @@ class TestRequestWithKeyRotation:
             calls["n"] += 1
             raise requests.Timeout("slow")
 
-        monkeypatch.setattr("core.config.get_base_url_for_key", lambda k: "https://api.example.com")
+        monkeypatch.setattr("core.api.rate_limiter.request_base_url", lambda ring, k: "https://api.example.com")
         monkeypatch.setattr("core.api.rate_limiter.time", mock.Mock(sleep=lambda s: None))
         with pytest.raises(requests.Timeout):
             request_with_key_rotation(

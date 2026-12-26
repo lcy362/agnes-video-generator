@@ -31,7 +31,7 @@ import threading
 import time
 from typing import Optional
 
-from core.config import CONFIG_DIR, get_api_keys
+from core.config import CONFIG_DIR, get_api_keys, get_api_root_for_key
 
 logger = logging.getLogger(__name__)
 
@@ -144,10 +144,12 @@ def key_fingerprint(key: str) -> str:
 
 
 class KeyRing:
-    def __init__(self, keys: list):
+    def __init__(self, keys: list, *, infistar_base_url: str = ""):
         if not keys:
             raise ValueError("KeyRing requires at least one key")
         self._keys = list(keys)
+        # Infistar 单 Key 与网关来自同一份配置；Agnes 仍按每把 Key 的域名路由。
+        self.infistar_base_url = infistar_base_url
         self._count = itertools.count()
         self._lock = threading.Lock()
         # rotate() 钉住的下一个 Key 索引：rotate 后紧接的 next() 必须返回该 Key
@@ -299,6 +301,29 @@ _infistar_key: str = ""
 _infistar_lock = threading.Lock()
 
 
+def request_base_url(ring: KeyRing, key: str) -> str:
+    """按取出 Key 的池决定供应商，不用 Key 字符串反猜（#269）。"""
+    return getattr(ring, "infistar_base_url", "") or f"{get_api_root_for_key(key)}/v1"
+
+
+def _get_infistar_ring() -> KeyRing:
+    """同时绑定 Key 与网关；修改配置后不影响持有旧池的在途请求。"""
+    from core.config import get_infistar_settings
+
+    settings = get_infistar_settings()
+    key = (settings.api_key or "").strip()
+    if not key:
+        raise RuntimeError("Infistar provider requires an API key")
+    base = settings.base_url.strip().rstrip("/")
+    global _infistar_instance, _infistar_key
+    with _infistar_lock:
+        if (_infistar_instance is None or _infistar_key != key
+                or _infistar_instance.infistar_base_url != base):
+            _infistar_instance = KeyRing([key], infistar_base_url=base)
+            _infistar_key = key
+        return _infistar_instance
+
+
 def get_kind_key_ring(kind: str) -> KeyRing:
     """返回某一类型（text / image / video）应使用的 KeyRing（v8.5）。
 
@@ -306,19 +331,9 @@ def get_kind_key_ring(kind: str) -> KeyRing:
     其余仍走 Agnes 多 Key 池。**不能**再按「全局是否有付费」一刀切——
     否则「只有视频付费」时，文本也会拿 infistar 的 Key 去打 Agnes 端点。
     """
-    from core.config import get_infistar_settings, uses_infistar
+    from core.config import uses_infistar
 
-    if not uses_infistar(kind):
-        return get_key_ring()
-    key = (get_infistar_settings().api_key or "").strip()
-    if not key:
-        raise RuntimeError("Infistar provider requires an API key")
-    global _infistar_instance, _infistar_key
-    with _infistar_lock:
-        if _infistar_instance is None or _infistar_key != key:
-            _infistar_instance = KeyRing([key])
-            _infistar_key = key
-    return _infistar_instance
+    return _get_infistar_ring() if uses_infistar(kind) else get_key_ring()
 
 
 def get_lane_key_ring() -> KeyRing:
@@ -332,16 +347,6 @@ def get_lane_key_ring() -> KeyRing:
     Raises:
         RuntimeError: 付费档已启用但没有配置 Key。
     """
-    from core.config import get_infistar_settings, is_infistar_lane
+    from core.config import is_infistar_lane
 
-    if not is_infistar_lane():
-        return get_key_ring()
-    key = (get_infistar_settings().api_key or "").strip()
-    if not key:
-        raise RuntimeError("Infistar lane requires an API key")
-    global _infistar_instance, _infistar_key
-    with _infistar_lock:
-        if _infistar_instance is None or _infistar_key != key:
-            _infistar_instance = KeyRing([key])
-            _infistar_key = key
-    return _infistar_instance
+    return _get_infistar_ring() if is_infistar_lane() else get_key_ring()

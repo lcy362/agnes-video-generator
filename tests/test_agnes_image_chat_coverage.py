@@ -95,7 +95,7 @@ def _install_ring(monkeypatch, keys):
 def image_api(monkeypatch):
     """最小化外部依赖的 AgnesImageAPI（快退避 + 限速/报错收集/配置打桩）。"""
     monkeypatch.setattr(ai, "get_rate_limiter", lambda: FakeLimiter())
-    monkeypatch.setattr(ai, "get_base_url_for_key", lambda key: "http://api.test")
+    monkeypatch.setattr(ai, "request_base_url", lambda ring, key: "http://api.test")
     monkeypatch.setattr(ai, "collect_error", lambda *a, **k: None)
     monkeypatch.setattr(ai, "collect_error_from_exception", lambda *a, **k: None)
     monkeypatch.setattr(ai.asyncio, "sleep", _a_sleep)

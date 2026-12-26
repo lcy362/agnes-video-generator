@@ -32,7 +32,7 @@ import threading
 import time
 from typing import Optional
 
-from core.api.key_manager import get_key_ring
+from core.api.key_manager import get_key_ring, request_base_url
 from core.api.retry_policy import BusyTracker, busy_delay, fault_delay, is_busy_signal
 
 logger = logging.getLogger(__name__)
@@ -300,7 +300,7 @@ def request_with_key_rotation(
 
     规则：
     1. 每请求前 key_ring.next()（round-robin，均匀分摊），生成带当前 Key 的 headers，
-       并按该 Key 绑定域名构造 URL（``get_base_url_for_key``，未绑定回退全局域名）
+       并按池与该 Key 的域名构造 URL（``request_base_url``）
     2. 429 且 has_multiple() -> key_ring.rotate() 立即重试（不 sleep、不计入退避）
        —— Key 级隔离限速，换 Key 后配额是满的
     3. **忙轨**（换无可换的全 Key 429、所有 503）-> **首跳 0s 贴着限流**
@@ -319,7 +319,7 @@ def request_with_key_rotation(
     Args:
         requester: 可调用 (url, headers, **kw) -> requests.Response。
         endpoint: API 接口相对路径（如 "/chat/completions"）。完整 URL 依当前 Key
-            绑定域名经 ``get_base_url_for_key`` 动态拼接。
+            所属池和绑定域名经 ``request_base_url`` 动态拼接。
         max_retries: 退避重试上限。
         retry_base_delay: 指数退避基数（秒），delay = 基数 × (retries + 1)。
         key_ring: KeyRing 实例；None 时取全局单例。
@@ -337,8 +337,6 @@ def request_with_key_rotation(
     """
     import requests
 
-    from core.config import get_base_url_for_key
-
     # v8.4：按当前档位取 KeyRing（付费档用自己的 Key，不参与 Agnes 多 Key 轮换）
     ring = key_ring or _lane_ring(kind)
     base_headers = requester_kwargs.pop("headers", None) or {}
@@ -352,7 +350,7 @@ def request_with_key_rotation(
         # 下次 next() 自然取到下一个 Key。URL 按该 Key 绑定域名动态拼接。
         key = ring.next()
         headers = {**base_headers, "Authorization": f"Bearer {key}"}
-        url = f"{get_base_url_for_key(key)}{endpoint}"
+        url = f"{request_base_url(ring, key)}{endpoint}"
         try:
             resp = requester(url, headers=headers, **requester_kwargs)
         except (requests.ConnectionError, requests.Timeout) as e:

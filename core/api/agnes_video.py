@@ -14,7 +14,7 @@ import requests
 
 from core.api.error_collector import collect_error, collect_error_from_exception
 from core.api.error_taxonomy import classify
-from core.api.key_manager import get_kind_key_ring, key_fingerprint
+from core.api.key_manager import get_kind_key_ring, key_fingerprint, request_base_url
 
 
 # 兼容层：既有测试/调用方按模块符号 ``get_key_ring`` 打桩，这里绑成
@@ -33,7 +33,6 @@ from core.config import (
     VIDEO_MODEL_CAPABILITIES,
     get_api_key_domains,
     get_api_root_for_key,
-    get_base_url_for_key,
     get_max_ref_images,
     is_v25_video_model,
     is_v30_preview_model,
@@ -150,13 +149,13 @@ def _poll_url_for_style(key: str, video_id: str, model_param: str, style: str,
     Args:
         base_url: 提交该任务时实际使用的 Base URL（含 ``/v1``）。非空时**优先**
             用它——任务运行中用户改 Key / 切供应商也不会把旧任务轮询到别的域名上。
-            为空（旧任务 / 进程重启）时才回退到「按 Key 反查供应商」的旧逻辑。
+            未传时按 Agnes Key 绑定的站点查询；Infistar 由调用方传入网关。
     """
     base = (base_url or "").rstrip("/")
     if style == POLL_STYLE_REST:
         if base:
             return f"{base}/videos/{video_id}"
-        return f"{get_base_url_for_key(key)}/videos/{video_id}"
+        return f"{get_api_root_for_key(key)}/v1/videos/{video_id}"
     root = base[:-3] if base.endswith("/v1") else ""
     if root:
         return f"{root}/agnesapi?video_id={video_id}{model_param}"
@@ -716,7 +715,7 @@ class AgnesVideoAPI:
                 key = ring.next()
                 resp = await asyncio.to_thread(
                     requests.post,
-                    f"{get_base_url_for_key(key)}/images/generations",
+                    f"{request_base_url(ring, key)}/images/generations",
                     headers=self._auth_headers(key),
                     json=payload,
                     timeout=(30, 120),
@@ -885,11 +884,13 @@ class AgnesVideoAPI:
         model_param = f"&model_name={self.model}" if needs_model_name else ""
         # v8.5：提交时固化的 Base URL —— 轮询一律用它，**不按当前配置重算**。
         # 否则任务运行中改 Key / 切供应商，旧任务会被轮询到另一个供应商的域名上。
-        bound = self._task_bases.get(video_id) or {}
-        task_base = bound.get("base_url", "")
+        # 不能把旧任务的网关套到替换后的另一把 Key 上。
+        bound = self._task_bases.get(video_id, {}) if pinned_key == self.key_for_task(video_id) else {}
+        infistar_base = getattr(ring, "infistar_base_url", "")
+        task_base = bound.get("base_url") or infistar_base
         if task_base:
             logger.info(
-                f"[AgnesVideo] Video {video_id[:16]}... 使用提交时固化的 Base URL: {task_base}"
+                f"[AgnesVideo] Video {video_id[:16]}... 轮询 Base URL: {task_base}"
             )
 
         def _poll_url_for(k: str, style: str = POLL_STYLE_LEGACY) -> str:
@@ -904,7 +905,7 @@ class AgnesVideoAPI:
         # 没有绑定记录时才按当前配置推断（旧任务 / 进程重启）。
         bound_style = bound.get("poll_style", "")
         poll_style: Optional[str] = bound_style or (
-            POLL_STYLE_REST if uses_infistar("video") else None
+            POLL_STYLE_REST if infistar_base else None
         )
         poll_url = _poll_url_for(poll_key, poll_style or POLL_STYLE_LEGACY)
         curl_cmd = _curl_for(poll_url)
@@ -1121,7 +1122,8 @@ class AgnesVideoAPI:
                     await get_video_submit_limiter().acquire_async(self.shutdown_event)
                 # M2: 缩短读超时从 180s 到 60s，使 stop() 更快生效
                 key = ring.next()
-                url = f"{get_base_url_for_key(key)}/videos"
+                base = request_base_url(ring, key)
+                url = f"{base}/videos"
                 # v7.7：快速模式下逐跳打印「请求 / 响应」原文，便于用户与排查侧核对
                 # 每一次探测到底发了什么、上游回了什么（常规忙轨保持原有日志量）。
                 if fast_mode:
@@ -1162,10 +1164,10 @@ class AgnesVideoAPI:
                         # 此后轮询必须严格复用（见 _poll_task），不按当前配置重算
                         self._remember_task_key(
                             video_id, key,
-                            base_url=get_base_url_for_key(key),
+                            base_url=base,
                             poll_style=(
                                 POLL_STYLE_REST
-                                if uses_infistar("video") else POLL_STYLE_LEGACY
+                                if getattr(ring, "infistar_base_url", "") else POLL_STYLE_LEGACY
                             ),
                         )
                         # v7.7：快速模式命中队列 → 通知钩子收尾（enabled=False/success）
@@ -1689,8 +1691,14 @@ class AgnesVideoAPI:
         部分线路不在任务负载里给直链，只给这个需要鉴权的下载端点；此时直接
         取回字节，``VideoOutput`` 以 ``fmt="bytes"`` 落盘。
         """
-        # 优先用提交时固化的 base_url，避免运行中改配置后下错站点
-        base = (base_url or "").rstrip("/") or get_base_url_for_key(key or "")
+        # 旧任务无绑定时，下载地址和 Key 必须一起从当前付费池获取。
+        base = (base_url or "").rstrip("/")
+        if not base or not key:
+            ring = get_key_ring()
+            base = ring.infistar_base_url
+            if not base:
+                raise RuntimeError("Infistar content download requires an Infistar gateway")
+            key = ring.next()
         url = f"{base}/videos/{video_id}/content"
         resp = await asyncio.to_thread(
             requests.get,

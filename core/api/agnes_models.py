@@ -16,7 +16,8 @@ from core.config import (
     DEFAULT_VIDEO_MODEL,
     DEPRECATED_MODELS,
     NON_CHAT_MODELS,
-    get_base_url_for_key,
+    get_api_keys,
+    get_api_root_for_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -75,26 +76,19 @@ def fetch_available_models(api_key: str) -> dict:
                 grouped[kind] = items
             else:
                 if agnes_grouped is None:
-                    agnes_grouped = _fetch_agnes_models(api_key)
+                    # 混合模式的兼容入参可能是 Infistar Key，不能用于查 Agnes 目录。
+                    agnes_grouped = _fetch_agnes_models(next(iter(get_api_keys()), ""))
                 grouped[kind] = agnes_grouped.get(kind) or list(_FALLBACK[kind])
         return grouped
     return _fetch_agnes_models(api_key)
 
 
 def _fetch_agnes_models(api_key: str = "") -> dict:
-    """拉取并按类型分组 Agnes 模型（失败回退兜底列表）。
-
-    v8.5：显式使用 **agnes 那把 Key**——不能沿用调用方传入的 Key，否则
-    「只有图像/视频走 Infistar」时，文本目录会拿 Infistar 的 Key 去查，
-    返回的是 Infistar 的 200+ 模型全量列表。
-    """
-    from core.config import get_api_key_for
-
-    api_key = get_api_key_for("text") or api_key
+    """只用 Agnes Key 拉取 Agnes 目录，不依赖文本供应商的选择。"""
     if not api_key:
         return dict(_FALLBACK)
     try:
-        endpoint = f"{get_base_url_for_key(api_key)}/models?all=true"
+        endpoint = f"{get_api_root_for_key(api_key)}/v1/models?all=true"
         resp = requests.get(
             endpoint,
             headers={"Authorization": f"Bearer {api_key}"},

@@ -152,6 +152,9 @@ class _FakeResp:
     def json(self):
         return self._body
 
+    def raise_for_status(self):
+        assert self.status_code == 200
+
 
 def _run(coro):
     """每次新建事件循环——同批其它测试可能已关闭默认 loop。"""
@@ -393,6 +396,95 @@ def test_kind_key_ring_isolated(isolated_config, monkeypatch):
     assert km.get_kind_key_ring("text").keys == ["k1", "k2"]
     assert km.get_kind_key_ring("image").keys == ["sk-infistar"]
     km.reset_key_ring()
+
+
+@pytest.fixture
+def overlapping_keys(isolated_config, monkeypatch):
+    """#269：两个配置栏误填同一个值，Agnes Key 明确绑定国内站。"""
+    monkeypatch.setattr(cfg, "_collect_env_keys", lambda: [])
+    cfg.set_api_keys(["shared-test-key"])
+    cfg.set_api_key_domains({"shared-test-key": "cn"})
+    cfg.save_infistar_settings(api_key="shared-test-key")
+    cfg.reset_all_to_agnes()
+    return "https://api.agnes-ai.cn/v1"
+
+
+def test_chat_routes_by_provider_not_key_value(overlapping_keys):
+    from core.api.rate_limiter import request_with_key_rotation
+
+    seen = []
+
+    def post(url, **kwargs):
+        seen.append(url)
+        return _FakeResp({})
+
+    for provider in (cfg.PROVIDER_AGNES, cfg.PROVIDER_INFISTAR, cfg.PROVIDER_AGNES):
+        cfg.set_kind_provider("text", provider)
+        request_with_key_rotation(post, "/chat/completions", kind="text")
+    assert seen == [f"{base}/chat/completions" for base in (
+        overlapping_keys, cfg.DEFAULT_INFISTAR_BASE_URL, overlapping_keys,
+    )]
+
+
+def test_inflight_chat_keeps_its_gateway(overlapping_keys):
+    """修改网关只影响下一次请求，不改变正在重试的请求。"""
+    from core.api.rate_limiter import request_with_key_rotation
+
+    cfg.set_kind_provider("text", cfg.PROVIDER_INFISTAR)
+    seen = []
+
+    def post(url, **kwargs):
+        seen.append(url)
+        if len(seen) == 1:
+            cfg.save_infistar_settings(base_url="https://infistar.cc/v1")
+            return _FakeResp({}, status=503)
+        return _FakeResp({})
+
+    request_with_key_rotation(post, "/chat/completions")
+    request_with_key_rotation(post, "/chat/completions")
+    assert seen == [f"{cfg.DEFAULT_INFISTAR_BASE_URL}/chat/completions"] * 2 + [
+        "https://infistar.cc/v1/chat/completions",
+    ]
+
+
+def test_agnes_media_ignores_matching_infistar_key(overlapping_keys, monkeypatch):
+    from core.api import agnes_image as ai, agnes_video as av
+
+    cfg.set_kind_provider("text", cfg.PROVIDER_INFISTAR)
+    urls = []
+
+    def post(url, **kwargs):
+        urls.append(url)
+        return _FakeResp({"id": "job", "data": [{"url": "https://example.com/ref.png"}]})
+
+    monkeypatch.setattr(ai.requests, "post", post)
+    limiter = type("Limiter", (), {"acquire_async": staticmethod(_noop)})()
+    monkeypatch.setattr(ai, "get_rate_limiter", lambda: limiter)
+    monkeypatch.setattr(av, "get_video_submit_limiter", lambda: limiter)
+    _run(ai.AgnesImageAPI("unused").generate_single_image("test"))
+    video = av.AgnesVideoAPI("unused")
+    _run(video.submit_video(prompt="test", duration=5))
+    assert urls == [f"{overlapping_keys}/images/generations", f"{overlapping_keys}/videos"]
+    assert video._task_bases["job"]["base_url"] == overlapping_keys
+
+
+def test_mixed_catalog_uses_only_agnes_keys(overlapping_keys, monkeypatch):
+    from core.api import agnes_models
+
+    cfg.save_infistar_settings(api_key="paid-test-key")
+    cfg.set_kind_provider("text", cfg.PROVIDER_INFISTAR)
+    seen = []
+
+    def get(url, headers, **kwargs):
+        seen.append((url, headers["Authorization"]))
+        return _FakeResp({"data": []})
+
+    monkeypatch.setattr(agnes_models.requests, "get", get)
+    agnes_models.fetch_available_models(cfg.get_api_key())
+    # 无 Agnes Key 时应使用内置兜底，不能借用调用方传入的 Infistar Key。
+    cfg.set_api_keys([])
+    agnes_models.fetch_available_models(cfg.get_api_key())
+    assert seen == [(f"{overlapping_keys}/models?all=true", "Bearer shared-test-key")]
 
 
 # ── v8.5：视频提交与轮询必须用同一个 base_url ──────────────────────
