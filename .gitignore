@@ -6,6 +6,10 @@ __pycache__/
 .workbuddy/
 .agnes_config/
 .writing/
+.env
+.env.*
+!.env.example
+.claude/
 
 # 媒体产物（限定在工作目录下，保留根目录测试素材）
 .working_dir/**/*.mp4

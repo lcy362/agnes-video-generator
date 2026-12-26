@@ -42,6 +42,7 @@ def _isolate_lifespan_side_effects(monkeypatch):
     """所有用例默认打桩 lifespan 副作用，避免触碰真实工作区 / 网络。"""
     monkeypatch.setattr(server_mod, "init_runtime_state", lambda: None)
     monkeypatch.setattr(server_mod, "load_voice_catalog", _async_noop)
+    monkeypatch.setattr("core.config.migrate_legacy_config_dir", lambda: False)
     monkeypatch.delenv("AGNES_SWEEP_AGE_DAYS", raising=False)
 
 
@@ -57,6 +58,16 @@ class TestLifespan:
         with TestClient(server_mod.app) as client:
             assert init_calls == [1], "lifespan 应调用 init_runtime_state"
             assert client.get("/favicon.ico").status_code == 200
+
+    def test_legacy_config_migration_runs_on_startup(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(
+            "core.config.migrate_legacy_config_dir",
+            lambda: calls.append("migrate") or False,
+        )
+        with TestClient(server_mod.app):
+            pass
+        assert calls == ["migrate"]
 
     def test_voice_timeout_falls_back_to_background(self, monkeypatch):
         """音色加载超过 3s → TimeoutError → 转入后台任务，服务仍可用。

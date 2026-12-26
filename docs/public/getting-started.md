@@ -25,6 +25,8 @@ python3 -m venv .venv
 .venv/bin/python server.py
 ```
 
+> **Where settings live:** API keys and settings saved through the Web UI go to the user-level hidden directory `~/.agnes-video/config/` outside the repository (override with `AGNES_CONFIG_DIR`). They survive repository cleanup and npm cache clears. On first start, a legacy project-local `.agnes_config/` is migrated; old logs and key-bearing backups are not copied.
+
 > **🔒 Local-only by default.** Recent versions listen on `127.0.0.1` only, so other
 > machines cannot reach it. If you deliberately want LAN access, start it with
 > `HOST=0.0.0.0 ./start.sh` (or `HOST=0.0.0.0 .venv/bin/python server.py`) and only expose it on
@@ -91,7 +93,7 @@ docker run -d -p 8765:8765 \
 
 Then open `http://localhost:8765`.
 
-**Data Persistence:** The app writes videos, uploads, and settings inside the container (`/app/.working_dir`, `/app/.agnes_config`). Mount them to your host so outputs survive container recreation and are accessible from your local filesystem. Your generated videos will be at `~/agnes-data/working/` on your machine.
+**Data Persistence:** The app writes videos, uploads, and settings inside the container (`/app/.working_dir`, `/app/.agnes_config`; the Docker image explicitly uses that config path). Mount them to your host so outputs survive container recreation and are accessible from your local filesystem. Your generated videos will be at `~/agnes-data/working/` on your machine.
 
 Or use `docker compose` with the included `docker-compose.yml`:
 

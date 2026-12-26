@@ -46,7 +46,9 @@ EXPOSE 8765
 
 # 容器内必须监听所有接口，端口映射才能从宿主机访问；
 # 源码 / npx 启动默认只听 127.0.0.1（安全默认，见 issue #221）。
-ENV HOST=0.0.0.0
+# 容器内显式使用已声明 VOLUME 的路径（宿主机可用 -v 挂载到任意用户目录）。
+ENV HOST=0.0.0.0 \
+    AGNES_CONFIG_DIR=/app/.agnes_config
 
 # 3.2：容器健康检查（python urllib 探活 /api/health，避免依赖 apt curl）
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

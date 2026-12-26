@@ -3,7 +3,7 @@
 数据来源分两层：
 - **系统预设**（只读）：`resource/presets/styles.json`，只存 id + category + prompt；
   名称/分类文案走前端 i18n（避免 JSON 内联 22 语言）。
-- **用户预设**（可读写）：持久化到 `.agnes_config/presets.json`，name 用户自填，
+- **用户预设**（可读写）：持久化到配置目录下的 `presets.json`（默认 `~/.agnes-video/config/`），name 用户自填，
   不参与翻译，category 固定为 ``custom``。
 
 纯函数、无后端依赖；复用 ``core.config.CONFIG_DIR`` 与原子写约定，不引入数据库，
@@ -90,7 +90,7 @@ def load_user_presets() -> list[dict]:
 
 
 def _save_user_raw(items: list[dict]):
-    """原子写用户预设到 .agnes_config/presets.json。"""
+    """原子写用户预设到配置目录下的 presets.json。"""
     os.makedirs(CONFIG_DIR, exist_ok=True)
     tmp_path = _USER_PRESETS_PATH + ".tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:

@@ -33,9 +33,12 @@ date with you. Credit will be given in the release notes unless you ask to stay 
 - **No authentication.** Anyone who can reach the port can use the app, change settings,
   and spend the configured API-key quota. Only expose it on a network you trust, or put
   it behind a reverse proxy that adds authentication and TLS.
-- **API keys are stored locally** in `.agnes_config/config.json` (created with owner-only
-  permissions). They are not uploaded anywhere except to the provider endpoints you
-  configure. Back up and share that directory accordingly.
+- **API keys are stored locally** in the user-level hidden directory
+  `~/.agnes-video/config/config.json` (override with `AGNES_CONFIG_DIR`; the Docker image
+  uses its mounted `/app/.agnes_config`), created with owner-only permissions. They are not
+  uploaded anywhere except to the provider endpoints you configure. Back up and share that
+  directory accordingly. On first start, a legacy project-local `.agnes_config/` is migrated
+  and its logs/backups are removed.
 - **Cross-site requests are blocked.** State-changing requests from another origin are
   rejected (HTTP 403). If you run a reverse proxy that rewrites `Host`, list the browser
   origins in `AGNES_ALLOWED_ORIGINS` (comma-separated).
@@ -47,7 +50,8 @@ date with you. Credit will be given in the release notes unless you ask to stay 
 - Keep the default `127.0.0.1` bind unless you need LAN access; if you do, set
   `HOST=0.0.0.0` deliberately and firewall the port.
 - Prefer a reverse proxy with authentication and HTTPS for any non-local deployment.
-- Do not commit `.env`, `.agnes_config/`, or generated workspaces to a repository.
+- Never commit `.env`, `config.json`, `.agnes_config/`, or generated workspaces. Prefer
+  defining keys through the Web UI (stored outside the project) instead of a project `.env`.
 - Review `/api/config/keys` after importing an old configuration; remove keys you no
   longer use.
 

@@ -29,6 +29,8 @@ python3 -m venv .venv
 .venv/bin/python server.py
 ```
 
+> **配置保存位置**：通过 Web UI 保存的 API Key 与设置默认写入项目外的用户隐藏目录 `~/.agnes-video/config/`（可用 `AGNES_CONFIG_DIR` 覆盖），不会随仓库提交或 npm 缓存清理而丢失。旧版本的 `项目/.agnes_config/` 会在首次启动时自动迁移，旧日志和含密钥的备份不会带入新目录。
+
 > **🔒 默认仅本机可访问。** 当前版本只监听 `127.0.0.1`，其他机器无法连接。确实需要局域网访问时，
 > 用 `HOST=0.0.0.0 ./start.sh`（或 `HOST=0.0.0.0 .venv/bin/python server.py`）启动，并且只在可信网络中
 > 暴露——应用没有登录态，能连上端口的人都可以改设置或使用你配置的 Key。Docker 镜像与 npm 启动器会
@@ -86,7 +88,7 @@ docker run -d -p 8765:8765 \
 
 然后打开 `http://localhost:8765`。
 
-**数据持久化**：应用会将视频、上传文件和设置写在容器内的 `/app/.working_dir` 和 `/app/.agnes_config` 目录。务必挂载到本机，否则容器重建后数据丢失且无法导出。挂载后生成的视频就在 `~/agnes-data/working/` 目录，直接可拷。
+**数据持久化**：应用会将视频、上传文件和设置写在容器内的 `/app/.working_dir` 和 `/app/.agnes_config` 目录（Docker 镜像显式使用该配置路径）。务必挂载到本机，否则容器重建后数据丢失且无法导出。挂载后生成的视频就在 `~/agnes-data/working/` 目录，直接可拷。
 
 也可以用项目自带的 `docker-compose.yml` 一键启动：
 

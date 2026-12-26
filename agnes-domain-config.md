@@ -22,7 +22,7 @@
 
 ## 配置存储
 
-写入 `.agnes_config/config.json`，key 为 `"agnes_domain"`，值为 `"com"` 或 `"cn"`。
+写入用户配置目录的 `config.json`（默认 `~/.agnes-video/config/config.json`，可用 `AGNES_CONFIG_DIR` 覆盖），key 为 `"agnes_domain"`，值为 `"com"` 或 `"cn"`。
 
 ## UI 说明
 

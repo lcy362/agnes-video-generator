@@ -7,6 +7,8 @@ core/config.py — Agnes Video Generator v2.0 配置模块
 import json
 import logging
 import os
+import shutil
+import tempfile
 from typing import Optional
 
 from models.task import AudioConfig, SubtitleConfig, SubtitleStyle
@@ -14,21 +16,182 @@ from models.task import AudioConfig, SubtitleConfig, SubtitleStyle
 logger = logging.getLogger(__name__)
 
 
+# 项目根目录；LEGACY_CONFIG_DIR 只用于兼容迁移旧版本的项目内配置。
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEGACY_CONFIG_DIR = os.path.join(_PROJECT_ROOT, ".agnes_config")
+
+
+def _default_config_dir() -> str:
+    """返回项目外的默认隐藏配置目录。
+
+    默认放在 ``~/.agnes-video/config``（与 npm 启动器的数据根一致）；
+    设置了 ``AGNES_HOME`` 时使用该数据根下的 ``config``。
+    """
+    data_root = os.environ.get("AGNES_HOME", "").strip()
+    if data_root:
+        base = os.path.abspath(os.path.expanduser(data_root))
+    else:
+        base = os.path.join(os.path.expanduser("~"), ".agnes-video")
+    return os.path.join(base, "config")
+
+
 def _resolve_config_dir() -> str:
     """解析配置目录（可被 ``AGNES_CONFIG_DIR`` 覆盖）。
 
-    默认：项目根目录下 ``.agnes_config``。npx 部署时该目录位于 npm 缓存内
-    （`npm cache clean` 或缓存目录变化即丢配置、回退默认域名），可用
-    ``AGNES_CONFIG_DIR`` 指向稳定的用户级目录（如 ``~/.agnes_config``）。
+    默认是项目外的用户级隐藏目录 ``~/.agnes-video/config``，避免 Key 随项目
+    被提交、打包或随 npm 缓存清理而丢失。``AGNES_CONFIG_DIR`` 优先级最高。
     """
     override = os.environ.get("AGNES_CONFIG_DIR", "").strip()
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".agnes_config")
+    return _default_config_dir()
 
 
 CONFIG_DIR = _resolve_config_dir()
 CONFIG_FILE = os.path.join(CONFIG_DIR, "config.json")
+
+
+def _legacy_config_file_is_excluded(name: str) -> bool:
+    """旧配置目录里不允许迁入新目录的文件（日志、临时文件、密钥备份）。"""
+    lower = name.lower()
+    if lower == "config.json":
+        return False
+    return (
+        lower.startswith("config.json.")
+        or ".bak" in lower
+        or lower.endswith((".log", ".tmp", ".old", ".orig"))
+        or "corrupt_backup" in lower
+        or lower == ".ds_store"
+    )
+
+
+def _legacy_files(legacy_dir: str):
+    """生成旧配置目录里可迁移文件与目标的相对路径。"""
+    def on_error(error: OSError) -> None:
+        # 读取不完整时不能判定迁移成功，更不能清理源目录。
+        raise error
+
+    for root, dirs, files in os.walk(legacy_dir, onerror=on_error):
+        dirs[:] = sorted(
+            d for d in dirs if not os.path.islink(os.path.join(root, d))
+        )
+        rel = os.path.relpath(root, legacy_dir)
+        for name in sorted(files):
+            if _legacy_config_file_is_excluded(name):
+                continue
+            src = os.path.join(root, name)
+            if os.path.islink(src) or not os.path.isfile(src):
+                continue
+            yield os.path.join("" if rel == "." else rel, name), src
+
+
+def _legacy_snapshot_matches(legacy_dir: str, target_dir: str) -> bool:
+    """判断旧目录中的有效文件是否已完整、同内容地迁到目标目录。"""
+    try:
+        for rel, src in _legacy_files(legacy_dir):
+            dst = os.path.join(target_dir, rel)
+            if not os.path.isfile(dst) or os.path.samefile(src, dst):
+                return False
+            if os.path.getsize(src) != os.path.getsize(dst):
+                return False
+            with open(src, "rb") as sf, open(dst, "rb") as df:
+                while True:
+                    sb, db = sf.read(1024 * 1024), df.read(1024 * 1024)
+                    if sb != db:
+                        return False
+                    if not sb:
+                        break
+    except OSError:
+        return False
+    return True
+
+
+def migrate_legacy_config_dir(
+    legacy_dir: Optional[str] = None,
+    target_dir: Optional[str] = None,
+) -> bool:
+    """把旧版项目内 ``.agnes_config`` 安全迁到项目外配置目录。
+
+    只迁移有效配置、预设、指纹盐与缓存，跳过日志、临时文件和含密钥的备份；
+    全部落到新目录后才删除旧目录。目标已有配置时绝不覆盖；若旧目录的有效
+    文件与目标完全一致，则仅清理旧目录中的重复副本与备份。
+
+    Returns:
+        是否进行了迁移或清理了旧目录。
+    """
+    legacy = os.path.abspath(legacy_dir or LEGACY_CONFIG_DIR)
+    target = os.path.abspath(target_dir or CONFIG_DIR)
+    # 测试或调用方 monkeypatch CONFIG_DIR 时不得触发真实旧目录迁移。
+    if legacy_dir is None and target_dir is None:
+        if os.path.normcase(target) != os.path.normcase(os.path.abspath(_resolve_config_dir())):
+            return False
+    if not os.path.isdir(legacy) or os.path.islink(legacy):
+        return False
+    # 自定义目标（含软链接指向的目录）不得落在旧目录内，否则清理会误删新配置。
+    source = os.path.realpath(legacy)
+    dest = os.path.realpath(target)
+    try:
+        if os.path.commonpath([source, dest]) == source:
+            return False
+    except ValueError:
+        pass  # Windows 上不同盘符没有公共路径。
+
+    target_cfg = os.path.join(target, "config.json")
+    legacy_cfg = os.path.join(legacy, "config.json")
+    if not os.path.isfile(legacy_cfg) or os.path.islink(legacy_cfg):
+        return False
+    if os.path.exists(target_cfg):
+        # 旧 npm 启动器曾复制但未删除旧目录；只有内容完全一致才清理，避免丢数据。
+        if _legacy_snapshot_matches(legacy, target):
+            try:
+                shutil.rmtree(legacy)
+                logger.info("[Config] Removed redundant legacy config directory")
+                return True
+            except OSError as e:
+                logger.warning("[Config] Could not remove redundant legacy config: %s", e)
+        return False
+
+    parent = os.path.dirname(target)
+    staging: Optional[str] = None
+    try:
+        if os.path.exists(target) and (not os.path.isdir(target) or os.listdir(target)):
+            return False
+        os.makedirs(parent, mode=0o700, exist_ok=True)
+        # 与目标同父目录建临时目录；全部复制成功后再原子替换目标，避免半迁移。
+        staging = tempfile.mkdtemp(prefix=".config-migrate-", dir=parent)
+        for rel, src in _legacy_files(legacy):
+            dst = os.path.join(staging, rel)
+            os.makedirs(os.path.dirname(dst), mode=0o700, exist_ok=True)
+            os.chmod(os.path.dirname(dst), 0o700)
+            shutil.copy2(src, dst)
+            os.chmod(dst, 0o600)
+        if not os.path.isfile(os.path.join(staging, "config.json")):
+            logger.warning("[Config] Legacy config migration skipped: active config missing")
+            return False
+        if os.path.isdir(target):
+            os.rmdir(target)
+        os.replace(staging, target)
+        os.chmod(target, 0o700)
+        staging = None
+    except OSError as e:
+        logger.warning("[Config] Could not migrate legacy project config: %s", e)
+        return False
+    finally:
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)
+
+    # 清理前复核，避免复制过程中旧配置有变化却被删除。
+    if not _legacy_snapshot_matches(legacy, target):
+        logger.warning("[Config] Config migrated, but legacy data changed; retaining both copies")
+        return True
+    try:
+        shutil.rmtree(legacy)
+        logger.info("[Config] Migrated legacy project config to user directory: %s", target)
+        return True
+    except OSError as e:
+        logger.warning("[Config] Config migrated, but legacy directory still present: %s", e)
+        return True
+
 
 # ═══════════════════════════════════════════════════
 # 应用版本号（v6.1 新增：发版时同步更新，见 docs/dev/release_process.md）
@@ -64,9 +227,6 @@ def api_key_missing_msg(lang: str | None = None) -> str:
 def api_key_missing_detail(lang: str | None = None) -> str:
     """``api_key_missing_msg`` 的别名，语义上更贴近 ``HTTPException(detail=...)``。"""
     return api_key_missing_msg(lang)
-
-# 项目根目录
-_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def font_dir() -> str:

@@ -1,6 +1,6 @@
 """core/gallery_cache.py — 产物画廊缩略图缓存（P1 v1.x，可选增强）。
 
-缩略图放**独立缓存目录** ``.agnes_config/gallery_cache/``，**不在任务目录内，
+缩略图放**独立缓存目录** ``<配置目录>/gallery_cache/``（默认 ``~/.agnes-video/config/gallery_cache/``），**不在任务目录内，
 不破坏任务目录结构**。惰性生成：首次访问时对未缓存的成片用 ffmpeg 抽单帧，
 缓存后复用。该目录属可重建 Cache，而非任务产物；画廊仍**纯只读**，不触碰删除。
 

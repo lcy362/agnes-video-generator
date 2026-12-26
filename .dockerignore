@@ -4,7 +4,15 @@
 .venv/
 .workbuddy/
 .agnes_config/
+agnes_data/
+.pytest_tmp/
 .writing/
+.env
+.env.*
+!.env.example
+.claude/
+.regression_workspace/
+.tmp_infistar_test/
 
 # Python 缓存/构建产物
 __pycache__/
