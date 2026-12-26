@@ -3,7 +3,7 @@
 > 面向对象：维护 / 开发本项目的 AI Agent
 > 目标仓库：`lcy362/agnes-video-generator`
 > 状态：🟢 初版可用，后续持续迭代
-> 版本：v0.17 | 更新日期：2026-12-25
+> 版本：v0.18 | 更新日期：2026-12-26
 
 ***
 
@@ -255,6 +255,10 @@ gh issue list --repo lcy362/agnes-video-generator --state open \
 | Issue #263「Error to generate my VEDIO」正文为**官网在线 Studio** 的多镜错误面板原文（`Scene generation failed` / `Some scenes failed. Click "Retry Failed Scenes"…`，附 `common-errors#sceneFailed` 链接）＋一句 "Give me the solution"，无版本 / 模型 / 域名 / 时间 | 与 #176/#177/#243/#255 同族（官网 Studio、非自托管后端），但失败点后移一格：#255 是**拆场景** chat 被拒，本例是**逐镜视频提交**部分失败。`sceneFailed` 是 Studio 侧对「部分场景提交失败」的统一文案，实际原因三选一：① 上游视频队列饱和（503，入队前被拒、不建任务、不消耗额度，已完成场景保留）；② Key / 站点不匹配（`Invalid API Key`，且多镜拆场景固定走国际站，仅国内站有效的 Key 在单镜可用、多镜会被拒）；③ 选中付费档 + 余额为零（`insufficient_user_quota`）。用户未给模型与域名，无法定因，无代码缺口（Studio 不在本仓库） | **英文**回复（正文英文判定，标注 agent）：解释该提示词含义（部分场景被上游拒绝、未扣费、已完成场景保留）＋按概率给三条出路（点 **Retry Failed Scenes** 只补失败场景、立即复败则换个时段再试；面板出现 `Invalid API Key` 则 `Advanced → API domain` 切到 Key 所属站点并说明「多镜固定走国际站」的已知局限；余额为零则改选免费 `agnes-video-2.5-flash`）＋索取四项（视频模型、所用域名、Diagnostics 日志行、失败时间含时区，勿贴 Key）。回复后以 `completed` 关闭。**本轮无代码改动** | #263 |
 | Issue #264「Issue related to video generation」正文为**官网在线 Studio** 单镜（Single shot video）的一串上游 request id（`202612241411…Ww0fsas`）+ 时间「7:40 pm」+ 一句「Not being able to create videos」，无错误原文 / 版本 / 模型 / 域名 | 信息不足：单个 request id 只能定位一次上游调用（同 #252），单镜最常见＝上游视频队列饱和（入队前被拒、不建任务、不消耗额度），其次 Key / 站点不匹配或余额为零选中付费档。无代码缺口 | **英文**回复（正文英文判定，标注 agent）：说明 request id 不足以定因＋先给可执行动作（Retry、立即复败则错峰再试；`Invalid API Key` 则切域名；确认选的是免费 `agnes-video-2.5-flash`）＋索取五项（面板错误原文、所用域名、视频模型、在线工作区还是自托管、失败时间含时区）。回复后以 `completed` 关闭。**本轮无代码改动** | #264 |
 | Issue #266「[Bug] simple 任务在 video_gen 环节失败」（8.3.10 / Windows Edge 159 / 本地目录 `C:\Users\moete\OneDrive\Bureau\agnes-video-generator` / keyframes 12s / `agnes-video-2.5-flash (agnes)` / 界面语言 zh），错误信息为「上游拒绝了本次请求：API Key 无效或无权限（HTTP 401）。重试不会成功…」 | 既有 401 同族（#38/#44/#58/#61/#62/#72/#73/#82/#86/#93/#100/#110/#111/#112/#153/#156/#167/#170/#172/#180/#189/#205/#210/#238/#246/#250）**第 28 例**，Key 未被所请求站点接受；被拒在入队前，未生成、未消耗。**本例由报告者本人 `moetezlaifi` 于 2026-12-24T20:18Z 自行关闭**（`issues/266/events` 核对 actor），未留评论 | 报告者自行关闭，不重复回复、不再操作。**本轮无代码改动** | #266 |
+| 稿件任务在 `scene_prompts` 报 401，诊断显示三类均为 Agnes，文字请求却发到 `infistar.ai`（v8.3.10） | 已离线复现一种成因：两个供应商栏保存同一 Key，旧版按 Key 字符串判断网关。用模拟 Chat 对照两版，文字选 Agnes、Key 绑定国内站时，v8.3.10 请求 Infistar，v8.3.11 请求 `api.agnes-ai.cn`。报告者是否符合此条件尚未确认 | v8.3.11 按所选供应商的 Key 池路由，混合配置用 Agnes Key 查询 Agnes 模型目录。已[回帖说明升级和复测步骤](https://github.com/lcy362/agnes-video-generator/issues/269#issuecomment-8093117493)，保留开放待确认；若 Key 曾发往错误服务商，在发放站点撤销并更换。中英 FAQ 已更新 | #269 |
+| 单镜头文生视频 `video_gen` 提交时报 `401 Invalid token`（v8.3.10，5 秒或 12 秒） | 上游拒绝认证，未开始视频生成。三份报告均不足以断定请求发往 Infistar，不能直接归入 #269 | 此前已分别用中文、俄文、英文回复并关闭，不重复留言。优先检查启用的 Key、手动选择发放站点，环境变量 Key 则核对全局域名，保存后重试原任务 | #270, #271, #272 |
+| `input audio is invalid or unsupported`，未提供版本、模型、模式或是否添加音频 | 上游无法使用音频，具体原因待确认。自托管 Agnes 2.5 参考模式只在有音频链接时填 `audios`；普通文生和首尾帧不携带该字段。未复现无参考音频时的报错 | 已用繁体中文询问并保留开放。先去掉音频链接与提示词标记做对照，或用无需登录的 2–12 秒短音频直链；若无音频也失败，需任务 ID、模型和模式。中英 FAQ 已补充，不索取私人链接或录音 | #273 |
+| 空正文或仅提交视频提示词，未包含故障或需求 | #267、#274、#275 正文为空；#268 在评论补充提示词；#276、#277 分别为英文和法文代生成请求 | #267、#268、#274、#275 此前已关闭；本轮核对正文和评论后以 `not planned` 关闭 #276、#277，不回复。保留维护者公告 #242 | #267, #268, #274, #275, #276, #277 |
 
 > **口径修订注（2026-10-15，加注不删改原记录）**：本表部分历史行归因与后续实测/维护者澄清不一致，在此统一修订，原行文字保留以便追溯。
 >

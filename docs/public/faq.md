@@ -154,11 +154,18 @@ As of **v6.4.8**, the failure panel labels this class of error explicitly (a `�
 
 ### Why do I get `401` / "invalid token" errors even though my API key looks correct?
 
-A `401 Unauthorized` or "无效的令牌 / invalid token" response usually means the **API Key does not match the domain** it is being sent to — for example, a key issued on the global site being used against the China-domestic endpoint `api.agnes-ai.cn` (or the reverse). Different keys are issued for different sites, so the wrong domain rejects the token.
+The service rejected the key. Changing the prompt or duration won't fix it. Check the provider for the **failed step**: a manuscript can fail while generating scene descriptions with the text model, before video generation starts.
 
-As of **v6.4.2**, each key can be bound to its own access domain, and a one-click **Auto-detect domains** button probes each key across `com` / `cn` / `cn_bak` and fills in the matching domain. In the API Key panel, pick the domain that matches your key, or just run auto-detect. Keys issued on the global site should use `apihub.agnes-ai.com`, or the `cn_bak` fallback (`apihub.agnes-ai.cn`), which accepts both domestic and global keys.
+1. In **Settings → API keys**, try one active Agnes key. Copy it in full and manually select the site that issued it: `apihub.agnes-ai.com` (International) or `api.agnes-ai.cn` (China). One expired or mismatched key in a rotation can cause intermittent failures.
+2. Keys supplied through `.env` or environment variables use the **global default domain**, not the per-key selector. Check that setting too.
+3. If you selected Agnes but the error names Infistar, upgrade to **v8.3.11 or later**. Older versions could route requests to Infistar when both providers had the same key saved. Use separate keys issued by each provider. If a key went to the wrong provider, revoke and replace it at the issuing site.
+4. Save your settings and choose **Retry Task**. If it still fails, report the app version, failed step, provider and domain. Never post an API key.
 
-> **Note — env keys vs. Web-page keys.** Per-key domain binding and Auto-detect only apply to keys added in the **Web config page**. Keys supplied via `.env` / environment variables are *env* keys: they can't be bound individually and are skipped by auto-detect — they all use the single **global default domain** you pick on the Web page. So with a `.env` key, the fix for `401` is to set the global default domain to match that key's site (or move the key to the Web config page). Also, when rotating multiple keys, one mismatched/expired key causes intermittent `401` whenever it is the one picked.
+### What does `input audio is invalid or unsupported` mean?
+
+The service couldn't use the audio input. For Agnes Video 2.5 or 2.5 Flash, try a single **2–12 second** clip in **Image/audio reference** mode. Open its URL in a private browser window: it should play or download the audio directly without signing in, not open a sharing page. Don't make private recordings public for troubleshooting.
+
+To isolate the problem, remove the audio links and tags such as `<Audio 1>` from the prompt. If no reference images remain, switch to **Text to video**. Test in a new task, which may incur charges on a paid model. If the error appears without any audio, share the task ID, model, mode and app version, not the recording or private URL.
 
 ### Can I get a video by posting my prompt in a GitHub Issue?
 
