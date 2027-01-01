@@ -11,7 +11,9 @@ from typing import List, Optional
 import requests
 
 from core.api.error_collector import collect_error, collect_error_from_exception
+from core.api.http_safe import safe_http_request
 from core.api.key_manager import get_kind_key_ring, request_base_url
+from core.config import PROVIDER_LXMONE
 
 
 def get_key_ring(kind: str = "image"):
@@ -199,11 +201,12 @@ class AgnesImageAPI:
                     len(reference_image_paths), max_refs, model,
                 )
                 reference_image_paths = reference_image_paths[:max_refs]
-        # v8.4：付费档（Infistar）按 OpenAI 兼容口径组包——顶层 size/n 直接给，
+        # v8.4：付费档（Infistar / lxmone）按 OpenAI 兼容口径组包——顶层 size/n 直接给，
         # 参考图走 ``POST /images/edits``（multipart），**不用** Agnes 的
-        # ``extra_body.image`` 私有扩展（Infistar 不认这个字段）。
+        # ``extra_body.image`` 私有扩展。
         ring = get_key_ring()
         infistar = bool(getattr(ring, "infistar_base_url", ""))
+        is_lxmone = getattr(ring, "provider_id", "") == PROVIDER_LXMONE
         payload: dict = {
             "model": model,
             "prompt": prompt,
@@ -244,164 +247,214 @@ class AgnesImageAPI:
 
         resp = None
         attempt = 0
-        rotations = 0
-        max_rotations = len(ring) * max_retries
-        # 忙轨（429 / 所有 503）：首跳贴限流 + 固定间隔 + 次数封顶
-        busy: BusyTracker | None = None
-        while attempt < max_retries:
+        if is_lxmone:
+            # Billing & security guardrail: billable lxmone image POST is strictly
+            # single-attempt (no blind auto-retry) and uses safe_http_request to
+            # disable .netrc and strip Authorization on cross-origin 302 redirects.
+            await get_rate_limiter().acquire_async()
+            key = ring.next()
+            base = request_base_url(ring, key)
             try:
-                # 全局限速：在发起 HTTP 请求前获取令牌（2.3 异步原生）
-                await get_rate_limiter().acquire_async()
-                # 动态超时：第一次 120s，后续逐步增加（图像生成较慢，放宽读超时）
-                read_timeout = _READ_TIMEOUT_BASE_SECONDS * (attempt + 1)
-                key = ring.next()
-                base = request_base_url(ring, key)
-                if infistar and reference_image_paths:
-                    # 参考图 → /images/edits（multipart 上传原图，文档口径）
+                if reference_image_paths:
                     files, data = self._infistar_edit_form(payload, reference_image_paths)
                     resp = await asyncio.to_thread(
-                        requests.post,
+                        safe_http_request,
+                        "POST",
                         f"{base}/images/edits",
                         headers={"Authorization": f"Bearer {key}"},
                         data=data,
                         files=files,
-                        timeout=(30, read_timeout),
+                        timeout=(30, _READ_TIMEOUT_BASE_SECONDS),
                     )
                 else:
                     resp = await asyncio.to_thread(
-                        requests.post,
+                        safe_http_request,
+                        "POST",
                         f"{base}/images/generations",
                         headers=self._auth_headers(key),
                         json=payload,
-                        timeout=(30, read_timeout),
+                        timeout=(30, _READ_TIMEOUT_BASE_SECONDS),
                     )
+            except (requests.ConnectionError, requests.Timeout) as e:
+                collect_error_from_exception(
+                    "image", "generate_single_image",
+                    exc=e, prompt=prompt, retry_count=0,
+                )
+                raise
+            if resp.status_code != 200:
+                logger.error(
+                    "[AgnesImage] lxmone single-attempt POST failed: HTTP %s",
+                    resp.status_code,
+                )
+                collect_error(
+                    "image", "generate_single_image",
+                    prompt=prompt,
+                    error_type=f"HTTP{resp.status_code}",
+                    error_message=f"HTTP {resp.status_code}: lxmone request failed",
+                    status_code=resp.status_code,
+                    response_body=resp.text[:5000],
+                    retry_count=0,
+                )
+                resp.raise_for_status()
+        else:
+            rotations = 0
+            max_rotations = len(ring) * max_retries
+            # 忙轨（429 / 所有 503）：首跳贴限流 + 固定间隔 + 次数封顶
+            busy: BusyTracker | None = None
+            while attempt < max_retries:
+                try:
+                    # 全局限速：在发起 HTTP 请求前获取令牌（2.3 异步原生）
+                    await get_rate_limiter().acquire_async()
+                    # 动态超时：第一次 120s，后续逐步增加（图像生成较慢，放宽读超时）
+                    read_timeout = _READ_TIMEOUT_BASE_SECONDS * (attempt + 1)
+                    key = ring.next()
+                    base = request_base_url(ring, key)
+                    if infistar and reference_image_paths:
+                        # 参考图 → /images/edits（multipart 上传原图，文档口径）
+                        files, data = self._infistar_edit_form(payload, reference_image_paths)
+                        resp = await asyncio.to_thread(
+                            requests.post,
+                            f"{base}/images/edits",
+                            headers={"Authorization": f"Bearer {key}"},
+                            data=data,
+                            files=files,
+                            timeout=(30, read_timeout),
+                        )
+                    else:
+                        resp = await asyncio.to_thread(
+                            requests.post,
+                            f"{base}/images/generations",
+                            headers=self._auth_headers(key),
+                            json=payload,
+                            timeout=(30, read_timeout),
+                        )
 
-                # ── 忙轨（429 / 所有 503）────────────────────────────────
-                # 多 Key 先换 Key 立即重试；换无可换则首跳贴限流（交给共享令牌桶）、
-                # 之后固定间隔重试（不逐级加长），由次数封顶兜底。
-                if is_busy_signal(resp.status_code):
-                    if (resp.status_code == 429 and ring.has_multiple()
-                            and rotations < max_rotations):
-                        rotations += 1
-                        ring.rotate()
+                    # ── 忙轨（429 / 所有 503）────────────────────────────────
+                    # 多 Key 先换 Key 立即重试；换无可换则首跳贴限流（交给共享令牌桶）、
+                    # 之后固定间隔重试（不逐级加长），由次数封顶兜底。
+                    if is_busy_signal(resp.status_code):
+                        if (resp.status_code == 429 and ring.has_multiple()
+                                and rotations < max_rotations):
+                            rotations += 1
+                            ring.rotate()
+                            logger.warning(
+                                f"[KeyRotation] HTTP 429, 换 Key 立即重试 "
+                                f"(image, rotation {rotations})"
+                            )
+                            continue
+                        if busy is None:
+                            from core.config import get_settings
+                            busy = BusyTracker(
+                                get_settings().agnes_busy_retry_attempts
+                                or _BUSY_MAX_ATTEMPTS
+                            )
+                        error_type = (
+                            "RateLimit429" if resp.status_code == 429
+                            else f"Busy{resp.status_code}"
+                        )
+                        if busy.exhausted():
+                            # 次数用尽：交给调用方按原语义抛错（记录最终失败）
+                            collect_error(
+                                "image", "generate_single_image",
+                                prompt=prompt,
+                                error_type=error_type,
+                                error_message=(
+                                    f"HTTP {resp.status_code}: busy retries exhausted"
+                                ),
+                                status_code=resp.status_code,
+                                response_body=resp.text,
+                                retry_count=busy.retries,
+                            )
+                            resp.raise_for_status()
+                            break
+                        busy.retries += 1
+                        # 第 1 次重试 0s（贴着限流），之后固定基数
+                        delay = busy_delay(retry_base_delay, 0.0, busy.retries - 1)
                         logger.warning(
-                            f"[KeyRotation] HTTP 429, 换 Key 立即重试 "
-                            f"(image, rotation {rotations})"
+                            f"[AgnesImage] {resp.status_code} busy, "
+                            f"retry #{busy.retries}/{busy.max_attempts} in {delay:.0f}s..."
                         )
-                        continue
-                    if busy is None:
-                        from core.config import get_settings
-                        busy = BusyTracker(
-                            get_settings().agnes_busy_retry_attempts
-                            or _BUSY_MAX_ATTEMPTS
-                        )
-                    error_type = (
-                        "RateLimit429" if resp.status_code == 429
-                        else f"Busy{resp.status_code}"
-                    )
-                    if busy.exhausted():
-                        # 次数用尽：交给调用方按原语义抛错（记录最终失败）
                         collect_error(
                             "image", "generate_single_image",
                             prompt=prompt,
                             error_type=error_type,
                             error_message=(
-                                f"HTTP {resp.status_code}: busy retries exhausted"
+                                "HTTP 429: rate limited" if resp.status_code == 429
+                                else f"HTTP {resp.status_code}: server busy"
                             ),
                             status_code=resp.status_code,
                             response_body=resp.text,
                             retry_count=busy.retries,
                         )
-                        resp.raise_for_status()
-                        break
-                    busy.retries += 1
-                    # 第 1 次重试 0s（贴着限流），之后固定基数
-                    delay = busy_delay(retry_base_delay, 0.0, busy.retries - 1)
-                    logger.warning(
-                        f"[AgnesImage] {resp.status_code} busy, "
-                        f"retry #{busy.retries}/{busy.max_attempts} in {delay:.0f}s..."
+                        await asyncio.sleep(delay)
+                        continue
+
+                    # 故障轨（非忙 5xx）：退避逐级加长 + max_retries 次数封顶
+                    if resp.status_code >= 500 and attempt < max_retries - 1:
+                        delay = fault_delay(retry_base_delay, attempt)
+                        logger.warning(
+                            f"[AgnesImage] {resp.status_code} server error, "
+                            f"retry {attempt + 1}/{max_retries} in {delay:.0f}s..."
+                        )
+                        collect_error(
+                            "image", "generate_single_image",
+                            prompt=prompt,
+                            error_type=f"HTTP{resp.status_code}",
+                            error_message=f"HTTP {resp.status_code}: server error",
+                            status_code=resp.status_code,
+                            response_body=resp.text,
+                            retry_count=attempt + 1,
+                        )
+                        await asyncio.sleep(delay)
+                        attempt += 1
+                        continue
+
+                    if resp.status_code != 200:
+                        logger.error(f"[AgnesImage] Non-retryable error: HTTP {resp.status_code}, body: {resp.text[:500]}")
+                    resp.raise_for_status()
+                    break
+
+                except (requests.ConnectionError, requests.Timeout) as e:
+                    # 每次失败都记录（包括中间重试）
+                    collect_error_from_exception(
+                        "image", "generate_single_image",
+                        exc=e, prompt=prompt, retry_count=attempt + 1,
                     )
+                    if attempt < max_retries - 1:
+                        delay = fault_delay(retry_base_delay, attempt)
+                        logger.warning(
+                            f"[AgnesImage] {type(e).__name__}, "
+                            f"retry {attempt + 1}/{max_retries} in {delay:.0f}s..."
+                        )
+                        await asyncio.sleep(delay)
+                        attempt += 1
+                        continue
+                    raise
+            else:
+                # 重试耗尽
+                if resp is not None:
+                    logger.error(f"[AgnesImage] max retries exceeded, last response: {resp.status_code} {resp.text[:500]}")
                     collect_error(
                         "image", "generate_single_image",
                         prompt=prompt,
-                        error_type=error_type,
-                        error_message=(
-                            "HTTP 429: rate limited" if resp.status_code == 429
-                            else f"HTTP {resp.status_code}: server busy"
-                        ),
+                        error_type="HTTPError",
+                        error_message=f"Max retries exceeded, last status: {resp.status_code}",
                         status_code=resp.status_code,
                         response_body=resp.text,
-                        retry_count=busy.retries,
+                        retry_count=max_retries,
                     )
-                    await asyncio.sleep(delay)
-                    continue
-
-                # 故障轨（非忙 5xx）：退避逐级加长 + max_retries 次数封顶
-                if resp.status_code >= 500 and attempt < max_retries - 1:
-                    delay = fault_delay(retry_base_delay, attempt)
-                    logger.warning(
-                        f"[AgnesImage] {resp.status_code} server error, "
-                        f"retry {attempt + 1}/{max_retries} in {delay:.0f}s..."
-                    )
-                    collect_error(
-                        "image", "generate_single_image",
-                        prompt=prompt,
-                        error_type=f"HTTP{resp.status_code}",
-                        error_message=f"HTTP {resp.status_code}: server error",
-                        status_code=resp.status_code,
-                        response_body=resp.text,
-                        retry_count=attempt + 1,
-                    )
-                    await asyncio.sleep(delay)
-                    attempt += 1
-                    continue
-
-                if resp.status_code != 200:
-                    logger.error(f"[AgnesImage] Non-retryable error: HTTP {resp.status_code}, body: {resp.text[:500]}")
-                resp.raise_for_status()
-                break
-
-            except (requests.ConnectionError, requests.Timeout) as e:
-                # 每次失败都记录（包括中间重试）
-                collect_error_from_exception(
-                    "image", "generate_single_image",
-                    exc=e, prompt=prompt, retry_count=attempt + 1,
-                )
-                if attempt < max_retries - 1:
-                    delay = fault_delay(retry_base_delay, attempt)
-                    logger.warning(
-                        f"[AgnesImage] {type(e).__name__}, "
-                        f"retry {attempt + 1}/{max_retries} in {delay:.0f}s..."
-                    )
-                    await asyncio.sleep(delay)
-                    attempt += 1
-                    continue
-                raise
-        else:
-            # 重试耗尽
-            if resp is not None:
-                logger.error(f"[AgnesImage] max retries exceeded, last response: {resp.status_code} {resp.text[:500]}")
+                    resp.raise_for_status()
+                logger.error(f"[AgnesImage] max retries ({max_retries}) exceeded with no response")
                 collect_error(
                     "image", "generate_single_image",
                     prompt=prompt,
-                    error_type="HTTPError",
-                    error_message=f"Max retries exceeded, last status: {resp.status_code}",
-                    status_code=resp.status_code,
-                    response_body=resp.text,
+                    error_type="RetriesExhausted",
+                    error_message=f"Max retries ({max_retries}) exceeded with no response",
                     retry_count=max_retries,
                 )
-                resp.raise_for_status()
-            logger.error(f"[AgnesImage] max retries ({max_retries}) exceeded with no response")
-            collect_error(
-                "image", "generate_single_image",
-                prompt=prompt,
-                error_type="RetriesExhausted",
-                error_message=f"Max retries ({max_retries}) exceeded with no response",
-                retry_count=max_retries,
-            )
-            raise RuntimeError(
-                f"[AgnesImage] max retries ({max_retries}) exceeded"
-            )
+                raise RuntimeError(
+                    f"[AgnesImage] max retries ({max_retries}) exceeded"
+                )
 
         result = resp.json()
 

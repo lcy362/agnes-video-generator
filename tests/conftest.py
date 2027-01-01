@@ -57,5 +57,7 @@ def isolate_config(tmp_path, monkeypatch):
     monkeypatch.setattr(km, "_instance", None, raising=False)
     monkeypatch.setattr(km, "_infistar_instance", None, raising=False)
     monkeypatch.setattr(km, "_infistar_key", "", raising=False)
+    monkeypatch.setattr(km, "_lxmone_instance", None, raising=False)
+    monkeypatch.setattr(km, "_lxmone_key", "", raising=False)
     yield str(cfg_dir)
     km.reset_key_ring()

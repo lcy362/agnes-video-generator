@@ -15,6 +15,7 @@ from fastapi import APIRouter, Form, HTTPException
 logger = logging.getLogger(__name__)
 
 from core.api.agnes_models import fetch_available_models
+from core.api.http_safe import safe_http_request
 from core.api.key_manager import get_key_ring, reset_key_ring
 from core.api.providers.base import probe_text_models
 from core.api.rate_limiter import reset_rate_limiter
@@ -24,19 +25,27 @@ from core.config import (
     API_OPENAI,
     APP_VERSION,
     DEFAULT_INFISTAR_BASE_URL,
+    DEFAULT_LXMONE_BASE_URL,
     DEFAULT_TEXT_MODEL,
     INFISTAR_BASE_URL_OPTIONS,
     INFISTAR_DEFAULT_MODELS,
     INFISTAR_MODEL_PRESETS,
     LANE_AGNES,
     LANE_INFISTAR,
+    LANE_LXMONE,
+    LXMONE_BASE_URL_OPTIONS,
+    LXMONE_DEFAULT_MODELS,
+    LXMONE_MODEL_PRESETS,
     MODEL_KINDS,
     PROVIDER_AGNES,
+    PROVIDER_LXMONE,
     REGRESSION_WORKING_DIR_ENV,
+    TEXT_PROVIDER_PRESETS,
     WATERMARK_PROMO_TEXT_EN,
     WATERMARK_PROMO_TEXT_ZH,
     TextProvider,
     any_infistar_selected,
+    any_lxmone_selected,
     delete_api_key,
     delete_text_provider,
     get_active_workspace,
@@ -52,19 +61,23 @@ from core.config import (
     get_infistar_settings,
     get_kind_provider,
     get_long_task_config,
+    get_lxmone_settings,
     get_selected_models,
     get_selected_text_provider,
     get_simple_default_preset,
+    get_text_provider_preset,
     get_text_providers,
     get_video_model_capabilities,
     get_watermark_config,
     get_workspaces,
     infistar_is_configured,
     load_config,
+    lxmone_is_configured,
     mask_secret,
     remove_api_key_single,
     reset_all_to_agnes,
     save_infistar_settings,
+    save_lxmone_settings,
     save_text_provider,
     set_active_lane,
     set_agnes_domain,
@@ -940,6 +953,10 @@ async def list_text_providers():
     return {
         "ok": True,
         "providers": result,
+        "presets": [
+            preset for key in TEXT_PROVIDER_PRESETS
+            if (preset := get_text_provider_preset(key)) is not None
+        ],
         "selected": selected or PROVIDER_AGNES,
         "current_model": get_selected_models().get("text"),
     }
@@ -1084,14 +1101,19 @@ async def sync_text_provider_models(provider: str = "", models_json: str = Form(
 
 
 def _lane_summary() -> dict:
-    """三类供应商选择 + 两条通道的配置摘要（不含 Key 明文）。"""
+    """三类供应商选择 + 内置通道的配置摘要（不含 Key 明文）。"""
     inf = get_infistar_settings()
+    lxm = get_lxmone_settings()
     providers = {kind: get_kind_provider(kind) for kind in MODEL_KINDS}
+    active = (
+        LANE_INFISTAR if any_infistar_selected()
+        else (LANE_LXMONE if any_lxmone_selected() else LANE_AGNES)
+    )
     return {
         # v8.5：三类各自独立（前端两步配置的第二层用它回显）
         "providers": providers,
-        # 兼容旧字段：任一类走 infistar 即视为付费上下文
-        "active": LANE_INFISTAR if any_infistar_selected() else LANE_AGNES,
+        # 兼容旧字段：任一类走第三方内置通道即反映其 ID，默认 agnes
+        "active": active,
         "agnes": {
             "id": LANE_AGNES,
             "label": "Agnes · free",
@@ -1111,6 +1133,20 @@ def _lane_summary() -> dict:
                 for kind in ("text", "image", "video")
             },
             "presets": INFISTAR_MODEL_PRESETS,
+        },
+        "lxmone": {
+            "id": PROVIDER_LXMONE,
+            "label": "lxmone.xyz",
+            "paid": True,
+            "configured": lxmone_is_configured(),
+            "base_url": lxm.base_url or DEFAULT_LXMONE_BASE_URL,
+            "base_url_options": list(LXMONE_BASE_URL_OPTIONS),
+            "api_key": mask_secret(lxm.api_key),
+            "models": {
+                kind: (lxm.models or {}).get(kind) or LXMONE_DEFAULT_MODELS.get(kind, "")
+                for kind in ("text", "image", "video")
+            },
+            "presets": LXMONE_MODEL_PRESETS,
         },
     }
 
@@ -1248,6 +1284,99 @@ async def test_infistar_lane(
         logger.warning(
             "[Infistar] Probe %s returned HTTP %s (body suppressed)",
             base, resp.status_code,
+        )
+        return {
+            "ok": False,
+            "status": resp.status_code,
+            "detail": translate("provider.probe_http_status", status=resp.status_code),
+        }
+    try:
+        payload = resp.json()
+        ids = [m.get("id") for m in (payload.get("data") or []) if isinstance(m, dict)]
+    except ValueError:
+        ids = []
+    return {"ok": True, "status": 200, "model_count": len(ids), "sample": ids[:5]}
+
+
+@router.post("/api/lane/lxmone")
+async def save_lxmone_lane(
+    base_url: str = Form(None),
+    api_key: str = Form(None),
+    text: str = Form(None),
+    image: str = Form(None),
+    video: str = Form(None),
+):
+    """Save opt-in ``lxmone.xyz`` provider settings (Base URL / Key / models).
+
+    ``None`` leaves a field unchanged. Passing an empty ``api_key`` keeps the
+    stored key ONLY when ``base_url`` is unchanged (PR #137 / issue #221).
+    Pass ``api_key="-"`` to clear the stored key.
+    """
+    models = {
+        k: v for k, v in (("text", text), ("image", image), ("video", video)) if v
+    }
+    key_value = api_key
+    if isinstance(key_value, str) and key_value.strip() == "-":
+        key_value = ""
+    elif isinstance(key_value, str) and key_value.strip() == "":
+        key_value = None
+    try:
+        save_lxmone_settings(
+            base_url=base_url or None, api_key=key_value, models=models or None,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _MODEL_CACHE["models"] = None
+    _MODEL_CACHE["ts"] = 0
+    reset_key_ring()
+    return {"ok": True, **_lane_summary()}
+
+
+@router.post("/api/lane/lxmone/test")
+async def test_lxmone_lane(
+    base_url: str = Form(None),
+    api_key: str = Form(None),
+):
+    """Read-only connectivity probe: ``GET {base_url}/models`` (non-billable).
+
+    Security (PR #137 / issue #221): when ``api_key`` is omitted, the stored
+    key may ONLY be sent to the stored ``base_url``. Uses :func:`safe_http_request`
+    so ``.netrc`` is disabled and ``Authorization`` is stripped on cross-origin
+    redirects. Upstream error bodies are never echoed.
+    """
+    lxm = get_lxmone_settings()
+    stored_base = _normalized_base_url(lxm.base_url or DEFAULT_LXMONE_BASE_URL)
+    requested_base = _normalized_base_url(base_url)
+    key = (api_key or "").strip()
+    if not key:
+        if requested_base and requested_base != stored_base:
+            return {
+                "ok": False,
+                "detail": translate("config.stored_key_base_mismatch"),
+            }
+        base = requested_base or stored_base
+        key = lxm.api_key
+    else:
+        base = requested_base or stored_base
+    if not key:
+        return {"ok": False, "detail": "missing_api_key"}
+
+    def _probe() -> requests.Response:
+        return safe_http_request(
+            "GET",
+            f"{base}/models",
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=15,
+        )
+
+    try:
+        resp = await asyncio.to_thread(_probe)
+    except (requests.RequestException, ValueError) as e:
+        return {"ok": False, "detail": f"network: {type(e).__name__}"}
+    if resp.status_code != 200:
+        logger.warning(
+            "[Lxmone] Probe returned HTTP %s (body suppressed)",
+            resp.status_code,
         )
         return {
             "ok": False,
