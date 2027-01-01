@@ -597,6 +597,7 @@
   "handleEditDesc": "I-edit ang text artepakto sa isang window at i-save, ihambing sa orihinal anumang oras",
   "modelPaidHint": "Ang modelong ito ay bayad, sinisingil batay sa paggamit. Tiyaking bukas ang payment quota.",
   "modelPaidTag": " (bayad)",
+  "modelGreyTag": " (Unti-unting paglabas)",
   "noEditableText": "Walang editable text artepakto sa checkpoint na ito",
   "originalContent": "Orihinal",
   "resuming": "Ipinagpapatuloy ang pagtakbo...",

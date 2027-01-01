@@ -597,6 +597,7 @@
   "handleEditDesc": "Modifica gli artefatti di testo in una finestra e salva, confronta con l'originale in qualsiasi momento",
   "modelPaidHint": "Questo modello è a pagamento, fatturato in base all'uso. Assicurati di aver aperto il plafond.",
   "modelPaidTag": " (a pagamento)",
+  "modelGreyTag": " (Rilascio graduale)",
   "noEditableText": "Nessun artefatto di testo modificabile in questo checkpoint",
   "originalContent": "Originale",
   "resuming": "Ripresa dell'esecuzione...",

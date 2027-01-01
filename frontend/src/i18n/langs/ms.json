@@ -597,6 +597,7 @@
   "handleEditDesc": "Edit artefak teks dalam tetingkap dan simpan, banding dengan asal bila-bila masa",
   "modelPaidHint": "Model ini berbayar, dicaj mengikut penggunaan. Pastikan kuota telah dibuka.",
   "modelPaidTag": " (berbayar)",
+  "modelGreyTag": " (Keluaran berperingkat)",
   "noEditableText": "Tiada artefak teks boleh sunting pada titik semakan ini",
   "originalContent": "Asal",
   "resuming": "Menyambung semula...",

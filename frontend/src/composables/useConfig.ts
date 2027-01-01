@@ -218,6 +218,12 @@ function isPaidModel(m: string): boolean {
   )
 }
 
+// 灰度模型：官方已发布但仅向符合条件的账户逐步开放（如 agnes-3.1-flash），
+// 未开通的账户调用会 404，下拉里标注「灰度中」提示。
+function isGreyModel(m: string): boolean {
+  return typeof m === 'string' && /^agnes-3\.1-flash$/i.test(m.trim())
+}
+
 const betaHintVisible = computed(() => {
   const val = (appState.models.text || '').replace(t('modelBetaTag'), '')
   return isBetaModel(val)
@@ -829,6 +835,7 @@ async function saveLaneInfistar() {
     betaHintVisible,
     isBetaModel,
     isPaidModel,
+    isGreyModel,
     loadModels,
     syncModels,
     saveModels,

@@ -597,6 +597,7 @@
   "handleEditDesc": "Chỉnh sửa sản phẩm văn bản trong cửa sổ và lưu, so sánh với bản gốc bất cứ lúc nào",
   "modelPaidHint": "Mô hình này trả phí, tính theo mức sử dụng. Hãy đảm bảo đã mở hạn mức thanh toán.",
   "modelPaidTag": " (trả phí)",
+  "modelGreyTag": " (Phát hành dần)",
   "noEditableText": "Không có sản phẩm văn bản chỉnh sửa được tại điểm kiểm tra này",
   "originalContent": "Bản gốc",
   "resuming": "Đang tiếp tục thực thi...",

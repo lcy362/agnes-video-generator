@@ -97,6 +97,7 @@
   "modelBetaHint": "所选模型为内测模型：需使用已开通内测权限的 API Key，否则调用会失败。",
   "modelBetaTag": "（内测）",
   "modelPaidTag": "（付费）",
+  "modelGreyTag": "（灰度中）",
   "modelPaidHint": "该模型为付费模型，按用量计费，请确认已开通对应计费额度。",
   "modelTagText": "文字",
   "modelTagImage": "图像",

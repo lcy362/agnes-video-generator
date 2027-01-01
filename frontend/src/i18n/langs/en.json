@@ -25,6 +25,7 @@
   "modelBetaHint": "The selected model is in beta: requires an API Key with beta access, otherwise calls will fail.",
   "modelBetaTag": " (Beta)",
   "modelPaidTag": " (Paid)",
+  "modelGreyTag": " (Grey release)",
   "modelPaidHint": "This is a paid model, billed by usage. Make sure billing is enabled.",
   "modelTagText": "Text",
   "modelTagImage": "Image",

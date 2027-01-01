@@ -597,6 +597,7 @@
   "handleEditDesc": "Modifiez les artefacts texte dans une fenêtre et enregistrez, comparez à tout moment",
   "modelPaidHint": "Ce modèle est payant, facturé à l'utilisation. Assurez-vous d'avoir ouvert le quota de paiement.",
   "modelPaidTag": " (payant)",
+  "modelGreyTag": " (Déploiement progressif)",
   "noEditableText": "Aucun artefact texte modifiable à ce point de contrôle",
   "originalContent": "Original",
   "resuming": "Reprise de l'exécution...",

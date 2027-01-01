@@ -60,6 +60,7 @@ const {
   betaHintVisible,
   isBetaModel,
   isPaidModel,
+  isGreyModel,
   syncModels,
   saveModels,
   providerName,
@@ -237,10 +238,11 @@ function trackPartner(placement: string) {
   trackEvent('partner_click', { partner: 'infistar', placement })
 }
 
-// 模型下拉展示：付费模型 → "名称（付费）"；beta 模型 → "名称（内测）"；其余 → 名称
+// 模型下拉展示：付费模型 → "名称（付费）"；beta 模型 → "名称（内测）"；灰度模型 → "名称（灰度中）"；其余 → 名称
 function modelDisplayLabel(m: string): string {
   if (isPaidModel(m)) return m + t('modelPaidTag')
   if (isBetaModel(m)) return m + t('modelBetaTag')
+  if (isGreyModel(m)) return m + t('modelGreyTag')
   return m
 }
 

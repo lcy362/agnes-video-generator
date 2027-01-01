@@ -597,6 +597,7 @@
   "handleEditDesc": "Textartefakte im Dialog bearbeiten und speichern, jederzeit mit Original vergleichbar",
   "modelPaidHint": "Dieses Modell ist kostenpflichtig und wird nach Nutzung abgerechnet. Stellen Sie sicher, dass das Zahlungskontingent freigeschaltet ist.",
   "modelPaidTag": " (kostenpflichtig)",
+  "modelGreyTag": " (Gestaffelte Freigabe)",
   "noEditableText": "Keine bearbeitbaren Textartefakte an diesem Checkpoint",
   "originalContent": "Original",
   "resuming": "Ausführung wird fortgesetzt...",

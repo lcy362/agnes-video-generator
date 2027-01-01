@@ -1490,6 +1490,11 @@ DEFAULT_TEXT_MODEL = "agnes-3.0-flash"
 DEFAULT_IMAGE_MODEL = "agnes-image-2.5-flash"
 DEFAULT_VIDEO_MODEL = VIDEO_MODEL_FLASH
 
+#: 灰度中的文本模型：官方已发布，但仅向符合条件的账户逐步开放，通常不在
+#: ``/v1/models`` 目录里。默认仍为 :data:`DEFAULT_TEXT_MODEL`；模型下拉里
+#: 保留这些 ID 供已获授权的账户选择（前端标注「灰度中」）。未开通的账户调用会 404。
+GREY_RELEASE_TEXT_MODELS = ("agnes-3.1-flash",)
+
 DEFAULT_MODELS = {
     "text": DEFAULT_TEXT_MODEL,
     "image": DEFAULT_IMAGE_MODEL,

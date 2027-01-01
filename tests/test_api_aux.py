@@ -51,11 +51,12 @@ class TestFetchAvailableModels:
         resp.status_code = 500
         monkeypatch.setattr(agnes_models.requests, "get", lambda *a, **k: resp)
         out = agnes_models.fetch_available_models("sk-test")
-        # 兜底列表不再包含已公告下线的 agnes-2.5-flash
-        assert out["text"] == [agnes_models.DEFAULT_TEXT_MODEL]
+        # 兜底列表：默认文本模型 + 灰度中的文本模型（不再含已下线的 agnes-2.5-flash）
+        assert out["text"] == [agnes_models.DEFAULT_TEXT_MODEL, "agnes-3.1-flash"]
 
     def test_filters_deprecated_and_non_chat_models(self, monkeypatch):
-        """2.5 Flash（已公告下线）与 sys1（非 Chat 兼容）不得出现在可选列表。"""
+        """2.5 Flash（已公告下线）与 sys1（非 Chat 兼容）不得出现在可选列表；
+        灰度中的 3.1 Flash 即使上游目录未返回，也始终开放为可选项。"""
         resp = requests.Response()
         resp.status_code = 200
         resp._content = (
@@ -66,9 +67,19 @@ class TestFetchAvailableModels:
         )
         monkeypatch.setattr(agnes_models.requests, "get", lambda *a, **k: resp)
         out = agnes_models.fetch_available_models("sk-test")
-        assert out["text"] == ["agnes-3.0-flash", "agnes-2.5-pro"]
+        assert out["text"] == ["agnes-3.0-flash", "agnes-2.5-pro", "agnes-3.1-flash"]
         assert out["image"] == ["agnes-image-2.5-flash"]
         assert out["video"] == ["agnes-video-2.5-flash"]
+
+    def test_grey_model_not_duplicated_when_catalog_returns_it(self, monkeypatch):
+        """账户已进灰度、上游目录已下发时不得重复追加。"""
+        resp = requests.Response()
+        resp.status_code = 200
+        resp._content = b'{"data": [{"id": "agnes-3.1-flash"}, {"id": "agnes-3.0-flash"}]}'
+        monkeypatch.setattr(agnes_models.requests, "get", lambda *a, **k: resp)
+        out = agnes_models.fetch_available_models("sk-test")
+        assert out["text"].count("agnes-3.1-flash") == 1
+        assert out["text"][0] == "agnes-3.1-flash"
 
     def test_request_exception_falls_back(self, monkeypatch):
         def boom(*a, **k):

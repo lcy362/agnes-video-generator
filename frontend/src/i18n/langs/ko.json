@@ -597,6 +597,7 @@
   "handleEditDesc": "모달에서 텍스트 산출물을 편집·저장, 원본과 언제든 비교 가능",
   "modelPaidHint": "이 모델은 유료 모델로 사용량에 따라 과금됩니다. 과금 한도 개통을 확인하세요.",
   "modelPaidTag": "（유료）",
+  "modelGreyTag": " (단계적 출시)",
   "noEditableText": "이 체크포인트에 편집 가능한 텍스트 산출물이 없습니다",
   "originalContent": "원본",
   "resuming": "실행을 재개하는 중...",

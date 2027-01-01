@@ -597,6 +597,7 @@
   "handleEditDesc": "Edite artefatos de texto em uma janela e salve, compare com o original a qualquer momento",
   "modelPaidHint": "Este modelo é pago, cobrado por uso. Verifique se a cota de pagamento foi liberada.",
   "modelPaidTag": " (pago)",
+  "modelGreyTag": " (Lançamento gradual)",
   "noEditableText": "Nenhum artefato de texto editável neste ponto de verificação",
   "originalContent": "Original",
   "resuming": "Retomando execução...",

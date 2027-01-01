@@ -597,6 +597,7 @@
   "handleEditDesc": "Bewerk tekstartefacten in een venster en sla op, vergelijk altijd met het origineel",
   "modelPaidHint": "Dit model is betaald, gefactureerd op basis van gebruik. Zorg dat het betaalquotum is geopend.",
   "modelPaidTag": " (betaald)",
+  "modelGreyTag": " (Gefaseerde uitrol)",
   "noEditableText": "Geen bewerkbare tekstartefacten op dit controlepunt",
   "originalContent": "Origineel",
   "resuming": "Uitvoering hervatten...",

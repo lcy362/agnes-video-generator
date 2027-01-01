@@ -597,6 +597,7 @@
   "handleEditDesc": "Metin ürünlerini pencerede düzenleyip kaydedin, istediğiniz zaman orijinaliyle karşılaştırın",
   "modelPaidHint": "Bu model ücretlidir, kullanıma göre faturalandırılır. Ödeme kotasının açık olduğundan emin olun.",
   "modelPaidTag": " (ücretli)",
+  "modelGreyTag": " (Kademeli sürüm)",
   "noEditableText": "Bu kontrol noktasında düzenlenebilir metin ürünü yok",
   "originalContent": "Orijinal",
   "resuming": "Yürütme sürdürülüyor...",

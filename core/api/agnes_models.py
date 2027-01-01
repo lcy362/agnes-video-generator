@@ -15,6 +15,7 @@ from core.config import (
     DEFAULT_TEXT_MODEL,
     DEFAULT_VIDEO_MODEL,
     DEPRECATED_MODELS,
+    GREY_RELEASE_TEXT_MODELS,
     NON_CHAT_MODELS,
     get_api_keys,
     get_api_root_for_key,
@@ -25,9 +26,10 @@ logger = logging.getLogger(__name__)
 REQUEST_TIMEOUT = 20
 
 # 分组失败时的兜底列表（只放当前可用的模型；已下线的 2.5 Flash 不再进兜底，
-# 否则接口失败时 UI 会推荐一个即将 4xx 的模型）
+# 否则接口失败时 UI 会推荐一个即将 4xx 的模型）。灰度中的文本模型仍开放可选
+# （前端标注「灰度中」，默认值仍是 DEFAULT_TEXT_MODEL）。
 _FALLBACK = {
-    "text": [DEFAULT_TEXT_MODEL],
+    "text": [DEFAULT_TEXT_MODEL, *GREY_RELEASE_TEXT_MODELS],
     "image": [DEFAULT_IMAGE_MODEL, "agnes-image-2.1-flash", "agnes-image-2.0-flash"],
     "video": [DEFAULT_VIDEO_MODEL],
 }
@@ -122,6 +124,11 @@ def _fetch_agnes_models(api_key: str = "") -> dict:
         for k, d in _defaults.items():
             if d not in grouped[k]:
                 grouped[k].append(d)
+        # 灰度中的文本模型不依赖上游目录下发（未进灰度的 Key 查不到它），
+        # 始终补进文本可选列表，由前端标注「灰度中」。
+        for mid in GREY_RELEASE_TEXT_MODELS:
+            if mid not in grouped["text"]:
+                grouped["text"].append(mid)
         return grouped
     except Exception as e:  # noqa: BLE001
         logger.warning("[AgnesModels] fetch failed (%s), using fallback", e)

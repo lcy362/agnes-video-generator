@@ -597,6 +597,7 @@
   "handleEditDesc": "モーダル内でテキスト成果物を編集・保存、いつでも原文と比較可能",
   "modelPaidHint": "このモデルは有料モデルで、使用量に応じて課金されます。課金枠の開通を確認してください。",
   "modelPaidTag": "（有料）",
+  "modelGreyTag": "（段階リリース）",
   "noEditableText": "このチェックポイントに編集可能なテキスト成果物がありません",
   "originalContent": "原文",
   "resuming": "実行を再開中...",

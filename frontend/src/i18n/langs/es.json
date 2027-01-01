@@ -597,6 +597,7 @@
   "handleEditDesc": "Edite artefactos de texto en una ventana y guarde, compare con el original en cualquier momento",
   "modelPaidHint": "Este modelo es de pago, facturado según uso. Asegúrese de haber abierto el cupo de pago.",
   "modelPaidTag": " (de pago)",
+  "modelGreyTag": " (Despliegue gradual)",
   "noEditableText": "No hay artefactos de texto editables en este punto de control",
   "originalContent": "Original",
   "resuming": "Reanudando ejecución...",

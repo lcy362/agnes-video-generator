@@ -597,6 +597,7 @@
   "handleEditDesc": "Edit artefak teks dalam modal dan simpan, bandingkan dengan asli kapan saja",
   "modelPaidHint": "Model ini berbayar, dikenakan biaya sesuai penggunaan. Pastikan kuota telah dibuka.",
   "modelPaidTag": " (berbayar)",
+  "modelGreyTag": " (Rilis bertahap)",
   "noEditableText": "Tidak ada artefak teks yang dapat diedit pada checkpoint ini",
   "originalContent": "Asli",
   "resuming": "Melanjutkan eksekusi...",
