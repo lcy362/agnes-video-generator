@@ -24,6 +24,7 @@ from core.config import (
     get_video_model_capabilities,
     normalize_video_size,
     uses_infistar,
+    uses_lxmone,
 )
 from core.i18n_backend import get_current_lang, translate
 from core.path_security import safe_join
@@ -597,8 +598,8 @@ async def create_simple_task(
     if not api_key:
         raise HTTPException(status_code=400, detail=api_key_missing_msg())
 
-    # v8.6：视频走 Infistar 时，时长/分辨率是模型各自的自由口径，不套 2.5 枚举。
-    infistar_video = uses_infistar("video")
+    # v8.6：视频走第三方兼容档时，时长/分辨率是模型各自的自由口径，不套 2.5 枚举。
+    infistar_video = uses_infistar("video") or uses_lxmone("video")
     video_model = get_selected_models()["video"]
     _validate_simple_params(
         mode, duration, prompt,

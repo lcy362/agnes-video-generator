@@ -370,12 +370,29 @@ class InfistarLane(BaseModel):
     models: dict[str, str] = Field(default_factory=dict)
 
 
-# 供应商（Provider）id —— agnes 免费内置 / infistar 付费内置
+class LxmoneLane(BaseModel):
+    """Opt-in lxmone.xyz OpenAI-compatible provider configuration.
+
+    Strictly opt-in: disabled by default and never alters Agnes defaults until
+    the user explicitly saves an API key and selects ``lxmone`` for one or more
+    model kinds (text / image / video).
+    """
+
+    model_config = ConfigDict(strict=True)
+
+    enabled: bool = False
+    base_url: str = "https://lxmone.xyz/v1"
+    api_key: str = ""
+    models: dict[str, str] = Field(default_factory=dict)
+
+
+# 供应商（Provider）id —— agnes 免费内置 / infistar 付费内置 / lxmone 可选内置
 PROVIDER_AGNES = "agnes"
 PROVIDER_INFISTAR = "infistar"
+PROVIDER_LXMONE = "lxmone"
 
 #: 内置供应商 id（自定义文本供应商另存于 text_providers，不在这个元组里）
-PROVIDER_IDS = (PROVIDER_AGNES, PROVIDER_INFISTAR)
+PROVIDER_IDS = (PROVIDER_AGNES, PROVIDER_INFISTAR, PROVIDER_LXMONE)
 #: 三类模型各自独立选择供应商，统一用 ``models.<kind>_provider`` 记录。
 MODEL_KINDS = ("text", "image", "video")
 #: 未设置 / 设为 agnes 时走免费内置供应商。
@@ -384,7 +401,8 @@ DEFAULT_PROVIDER = PROVIDER_AGNES
 # 兼容 v8.4 的旧命名（全局「档位」）
 LANE_AGNES = PROVIDER_AGNES
 LANE_INFISTAR = PROVIDER_INFISTAR
-LANE_IDS = (LANE_AGNES, LANE_INFISTAR)
+LANE_LXMONE = PROVIDER_LXMONE
+LANE_IDS = (LANE_AGNES, LANE_INFISTAR, LANE_LXMONE)
 
 # 文本供应商线协议常量
 API_OPENAI = "openai-completions"
@@ -413,6 +431,7 @@ class AppSettings(BaseModel):
     # v8.4：通道（Agnes 免费档 / Infistar 付费档）。缺省 = agnes，旧配置零迁移。
     active_lane: str = LANE_AGNES
     infistar: InfistarLane = Field(default_factory=InfistarLane)
+    lxmone: LxmoneLane = Field(default_factory=LxmoneLane)
 
 
 def load_settings() -> AppSettings:
@@ -986,12 +1005,14 @@ def save_config(config: dict):
 
 
 def get_api_key_for(kind: str) -> str:
-    """返回某一类型应使用的 API Key（agnes 多 Key 池 / infistar 单 Key）。
+    """返回某一类型应使用的 API Key（agnes 多 Key 池 / infistar / lxmone 单 Key）。
 
     这是 v8.5 的**正确入口**：三类各自独立，不能再用一个全局 Key。
     """
     if uses_infistar(kind):
         return (get_infistar_settings().api_key or "").strip()
+    if uses_lxmone(kind):
+        return (get_lxmone_settings().api_key or "").strip()
     keys = get_api_keys()
     return keys[0] if keys else ""
 
@@ -1000,6 +1021,9 @@ def get_base_url_for_kind(kind: str, key: str = "") -> str:
     """返回某一类型应使用的 Base URL（含 /v1）。"""
     if uses_infistar(kind):
         base = (get_infistar_settings().base_url or DEFAULT_INFISTAR_BASE_URL).strip()
+        return base.rstrip("/")
+    if uses_lxmone(kind):
+        base = (get_lxmone_settings().base_url or DEFAULT_LXMONE_BASE_URL).strip()
         return base.rstrip("/")
     return f"{get_api_root_for_key(key)}/v1"
 
@@ -1013,10 +1037,12 @@ def get_api_key() -> str:
       无需改动任何调用方，即自然进入多 Key 逻辑。
     """
     # v8.5 兼容入口：无法区分类型，返回「任意可用 Key」——
-    # 任一类走 infistar 时优先给 infistar 的 Key（付费调用方据此构造请求）；
+    # 任一类走 infistar / lxmone 时优先给对应通道的 Key；
     # 否则走 Agnes 多 Key 池。**按类型精确取值请用 get_api_key_for(kind)**。
     if any_infistar_selected():
         return (get_infistar_settings().api_key or "").strip()
+    if any_lxmone_selected():
+        return (get_lxmone_settings().api_key or "").strip()
     keys = get_api_keys()
     return keys[0] if keys else ""
 
@@ -1571,6 +1597,59 @@ INFISTAR_MODEL_PRESETS = {
     ],
 }
 
+#: Opt-in lxmone.xyz OpenAI-compatible gateway preset.
+LXMONE_BASE_URL_OPTIONS = ("https://lxmone.xyz/v1",)
+DEFAULT_LXMONE_BASE_URL = LXMONE_BASE_URL_OPTIONS[0]
+
+LXMONE_DEFAULT_MODELS = {
+    "text": "gpt-6.2-sol",
+    "image": "seedream-5.5",
+    "video": "seedance-2.6-flash",
+}
+
+LXMONE_MODEL_PRESETS = {
+    "text": [
+        "gpt-6.2-sol",
+        "gemini-4-hydrogen",
+        "claude-fable-5-1-kiro",
+        "claude-opus-5-5-kiro",
+    ],
+    "image": [
+        "seedream-5.5",
+        "gpt-image-2.6",
+        "nano-banana-3",
+    ],
+    "video": [
+        "seedance-2.6-flash",
+        "wan3.0-video",
+        "kling-4.5-preview",
+        "pixverse-v7",
+        "happywan",
+    ],
+}
+
+#: Opt-in text provider presets (for custom ``text_providers`` configuration).
+TEXT_PROVIDER_PRESETS = {
+    PROVIDER_LXMONE: {
+        "provider": PROVIDER_LXMONE,
+        "display_name": "lxmone.xyz",
+        "api": API_OPENAI,
+        "base_url": DEFAULT_LXMONE_BASE_URL,
+        "models": list(LXMONE_MODEL_PRESETS["text"]),
+    },
+}
+
+
+def get_text_provider_preset(provider: str) -> Optional[dict]:
+    """Return a copy of a built-in opt-in text provider preset, or ``None``."""
+    key = (provider or "").strip().lower()
+    preset = TEXT_PROVIDER_PRESETS.get(key)
+    if preset is None:
+        return None
+    out = dict(preset)
+    out["models"] = list(preset["models"])
+    return out
+
 
 def migrate_legacy_lane() -> bool:
     """把 v8.4 的全局 ``active_lane`` 一次性迁移成三类独立供应商记录。
@@ -1621,16 +1700,20 @@ def get_kind_provider(kind: str) -> str:
 
 
 def set_kind_provider(kind: str, provider: str) -> str:
-    """设置某一类型的供应商（落盘 ``models.<kind>_provider``）。
+    """设置某一类型的供应商（落盘 ``models.<kind>_builtin``）。
 
     Raises:
-        ValueError: kind 非法，或切到 infistar 但尚未配置 Key。
+        ValueError: kind 或 provider 非法，或切到 infistar / lxmone 但尚未配置 Key。
     """
     if kind not in MODEL_KINDS:
         raise ValueError(f"unknown model kind: {kind!r}")
     value = (provider or "").strip().lower() or DEFAULT_PROVIDER
+    if value not in PROVIDER_IDS:
+        raise ValueError(f"unknown provider: {provider!r}")
     if value == PROVIDER_INFISTAR and not infistar_is_configured():
         raise ValueError("infistar provider requires an API key")
+    if value == PROVIDER_LXMONE and not lxmone_is_configured():
+        raise ValueError("lxmone provider requires an API key")
     config = load_config()
     m = config.get("models", {}) or {}
     m[f"{kind}_builtin"] = "" if value == DEFAULT_PROVIDER else value
@@ -1649,6 +1732,21 @@ def any_infistar_selected() -> bool:
     return any(uses_infistar(k) for k in MODEL_KINDS)
 
 
+def uses_lxmone(kind: str) -> bool:
+    """Whether ``kind`` is explicitly routed to the opt-in ``lxmone`` provider."""
+    return get_kind_provider(kind) == PROVIDER_LXMONE
+
+
+def any_lxmone_selected() -> bool:
+    """Whether any model kind is currently routed to ``lxmone``."""
+    return any(uses_lxmone(k) for k in MODEL_KINDS)
+
+
+def uses_compat_provider(kind: str) -> bool:
+    """Whether ``kind`` uses an OpenAI-compatible third-party built-in provider."""
+    return get_kind_provider(kind) in (PROVIDER_INFISTAR, PROVIDER_LXMONE)
+
+
 def reset_all_to_agnes() -> dict:
     """一键把三类模型全部切回 agnes 免费档（模型 ID 也回到 agnes 默认值）。"""
     config = load_config()
@@ -1665,8 +1763,12 @@ def reset_all_to_agnes() -> dict:
 
 # 兼容旧调用点（v8.4 的「全局档位」语义）：任一类走 infistar 即视为付费上下文。
 def get_active_lane() -> str:
-    """兼容旧接口：三类中任意一类走 Infistar 即返回 ``infistar``。"""
-    return LANE_INFISTAR if any_infistar_selected() else LANE_AGNES
+    """兼容旧接口：返回当前激活的第三方内置供应商，默认 ``agnes``。"""
+    if any_infistar_selected():
+        return LANE_INFISTAR
+    if any_lxmone_selected():
+        return LANE_LXMONE
+    return LANE_AGNES
 
 
 def is_infistar_lane() -> bool:
@@ -1677,11 +1779,11 @@ def is_infistar_lane() -> bool:
 def set_active_lane(lane: str) -> str:
     """切换档位并落盘。
 
-    切到 ``infistar`` 前必须已配置 Key，否则抛 ``ValueError``——避免出现
+    切到第三方供应商前必须已配置 Key，否则抛 ``ValueError``——避免出现
     「切过去了但所有请求都 401」的半坏状态。
 
     Args:
-        lane: ``agnes`` 或 ``infistar``。
+        lane: ``agnes``、``infistar`` 或 ``lxmone``。
 
     Returns:
         实际生效的档位。
@@ -1694,10 +1796,70 @@ def set_active_lane(lane: str) -> str:
         raise ValueError(f"unknown lane: {lane!r}")
     if value == LANE_INFISTAR and not get_infistar_settings().api_key:
         raise ValueError("infistar lane requires an API key")
+    if value == LANE_LXMONE and not get_lxmone_settings().api_key:
+        raise ValueError("lxmone lane requires an API key")
     config = load_config()
     config["active_lane"] = value
     save_config(config)
     return value
+
+
+def get_lxmone_settings() -> LxmoneLane:
+    """Return ``lxmone`` provider settings (plaintext key for internal use only)."""
+    settings = load_settings()
+    lane = settings.lxmone
+    if not (lane.base_url or "").strip():
+        return lane.model_copy(update={"base_url": DEFAULT_LXMONE_BASE_URL})
+    return lane
+
+
+def lxmone_is_configured() -> bool:
+    """Whether ``lxmone`` has a non-empty API key configured."""
+    return bool((get_lxmone_settings().api_key or "").strip())
+
+
+def save_lxmone_settings(
+    base_url: Optional[str] = None,
+    api_key: Optional[str] = None,
+    models: Optional[dict] = None,
+) -> LxmoneLane:
+    """Persist ``lxmone`` provider settings (``None`` leaves a field unchanged).
+
+    Security guardrail (PR #137 / issue #221): changing ``base_url`` while a
+    stored API key exists requires supplying a new ``api_key`` so a stored
+    credential can never be silently redirected to a different host.
+    """
+    config = load_config()
+    current = config.get("lxmone") if isinstance(config.get("lxmone"), dict) else {}
+    stored_base = (current.get("base_url") or DEFAULT_LXMONE_BASE_URL).strip().rstrip("/")
+    stored_key = (current.get("api_key") or "").strip()
+    merged = {
+        "enabled": bool(current.get("enabled", False)),
+        "base_url": stored_base,
+        "api_key": stored_key,
+        "models": dict(current.get("models") or {}),
+    }
+    if base_url is not None:
+        value = base_url.strip().rstrip("/")
+        if value and not value.startswith(("http://", "https://")):
+            raise ValueError("lxmone base_url must be http(s)")
+        target_base = value or DEFAULT_LXMONE_BASE_URL
+        if stored_key and api_key is None and target_base != stored_base:
+            raise ValueError("changing lxmone base_url requires providing a new API key")
+        merged["base_url"] = target_base
+    if api_key is not None:
+        merged["api_key"] = api_key.strip()
+    if models:
+        for kind, model in models.items():
+            if kind not in MODEL_KINDS:
+                continue
+            value = (model or "").strip()
+            if value:
+                merged["models"][kind] = value
+    merged["enabled"] = bool(merged["api_key"])
+    config["lxmone"] = merged
+    save_config(config)
+    return LxmoneLane(**merged)
 
 
 def get_infistar_settings() -> InfistarLane:
@@ -1764,6 +1926,9 @@ def lane_model(kind: str, lane: Optional[str] = None) -> str:
     if lane == LANE_INFISTAR:
         models = get_infistar_settings().models or {}
         return (models.get(kind) or INFISTAR_DEFAULT_MODELS.get(kind, "")).strip()
+    if lane == LANE_LXMONE:
+        models = get_lxmone_settings().models or {}
+        return (models.get(kind) or LXMONE_DEFAULT_MODELS.get(kind, "")).strip()
     settings = load_settings()
     m = settings.models or {}
     if kind == "text":
@@ -1837,21 +2002,31 @@ def set_selected_models(text: str = None, image: str = None, video: str = None) 
     infistar_raw = config.get("infistar") if isinstance(config.get("infistar"), dict) else {}
     inf_models = dict(infistar_raw.get("models") or {})
     touched_infistar = False
+    lxmone_raw = config.get("lxmone") if isinstance(config.get("lxmone"), dict) else {}
+    lxm_models = dict(lxmone_raw.get("models") or {})
+    touched_lxmone = False
 
     def _put(kind: str, value: Optional[str]) -> None:
         """按该类型当前供应商写入对应的模型槽。
 
-        Infistar 的任务读 ``infistar.models``（:func:`lane_model`）。写进
-        ``models.<kind>`` 时，付费档的选择既不会生效，还会盖掉切回 Agnes
-        后要用的免费模型。两边分开存，切供应商时各自的选择都还在。
+        Infistar / lxmone 的任务读各自独立的 ``*.models``（:func:`lane_model`）。
+        写进 ``models.<kind>`` 时，付费档的选择既不会生效，还会盖掉切回 Agnes
+        后要用的免费模型。各自槽位分开存，切供应商时各自的选择都还在。
         """
-        nonlocal touched_infistar
+        nonlocal touched_infistar, touched_lxmone
         if uses_infistar(kind):
             chosen = (value or "").strip()
             if not chosen:
                 return
             inf_models[kind] = chosen
             touched_infistar = True
+            return
+        if uses_lxmone(kind):
+            chosen = (value or "").strip()
+            if not chosen:
+                return
+            lxm_models[kind] = chosen
+            touched_lxmone = True
             return
         if kind == "text":
             m["text"] = _normalize_text_model(value)
@@ -1869,6 +2044,10 @@ def set_selected_models(text: str = None, image: str = None, video: str = None) 
         merged = dict(infistar_raw)
         merged["models"] = inf_models
         config["infistar"] = merged
+    if touched_lxmone:
+        merged = dict(lxmone_raw)
+        merged["models"] = lxm_models
+        config["lxmone"] = merged
     save_config(config)
     return get_selected_models()
 
@@ -1953,6 +2132,16 @@ def resolve_text_chat() -> dict:
     # 模型 ID 必须读 infistar.models（lane_model），不能用 Agnes 槽里的 models.text。
     if uses_infistar("text"):
         return {"kind": "agnes", "model": lane_model("text")}
+    if uses_lxmone("text"):
+        lxm = get_lxmone_settings()
+        return {
+            "kind": "custom",
+            "provider": PROVIDER_LXMONE,
+            "api": API_OPENAI,
+            "base_url": lxm.base_url,
+            "api_key": lxm.api_key,
+            "model": lane_model("text"),
+        }
     provider = get_selected_text_provider()
     if not provider or provider == PROVIDER_AGNES:
         return {"kind": "agnes", "model": text_model}
@@ -2080,13 +2269,13 @@ def fast_retry_suppressed(lane: str = "", model: str = "") -> bool:
     """
     lane_id = (lane or "").strip().lower()
     model_id = (model or "").strip()
-    if lane_id == PROVIDER_INFISTAR:
+    if lane_id in (PROVIDER_INFISTAR, PROVIDER_LXMONE):
         return True
     if model_id and (VIDEO_MODEL_CAPABILITIES.get(model_id) or {}).get("price") == "paid":
         return True
     if lane_id or model_id:
         return False
-    if uses_infistar("video"):
+    if uses_infistar("video") or uses_lxmone("video"):
         return True
     selected = lane_model("video")
     return (VIDEO_MODEL_CAPABILITIES.get(selected) or {}).get("price") == "paid"
@@ -2275,7 +2464,7 @@ def get_simple_default_preset() -> dict:
     默认给最通用的 ``720p``，由用户在表单里改成模型实际支持的档位。
     """
     preset = dict(SIMPLE_DEFAULT_PRESET)
-    if uses_infistar("video"):
+    if uses_infistar("video") or uses_lxmone("video"):
         preset["model"] = get_selected_models()["video"] or preset["model"]
         preset["video_size"] = "720p"
     return preset
@@ -2362,6 +2551,10 @@ def get_base_url_for_key(key: str) -> str:
     infistar_key = (get_infistar_settings().api_key or "").strip()
     if infistar_key and key == infistar_key:
         base = (get_infistar_settings().base_url or DEFAULT_INFISTAR_BASE_URL).strip()
+        return base.rstrip("/")
+    lxmone_key = (get_lxmone_settings().api_key or "").strip()
+    if lxmone_key and key == lxmone_key:
+        base = (get_lxmone_settings().base_url or DEFAULT_LXMONE_BASE_URL).strip()
         return base.rstrip("/")
     return f"{get_api_root_for_key(key)}/v1"
 

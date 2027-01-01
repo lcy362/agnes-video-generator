@@ -14,6 +14,7 @@ import requests
 
 from core.api.error_collector import collect_error, collect_error_from_exception
 from core.api.error_taxonomy import classify
+from core.api.http_safe import safe_http_request
 from core.api.key_manager import get_kind_key_ring, key_fingerprint, request_base_url
 
 
@@ -30,6 +31,7 @@ from core.api.retry_policy import (
     is_busy_signal,
 )
 from core.config import (
+    PROVIDER_LXMONE,
     VIDEO_MODEL_CAPABILITIES,
     get_api_key_domains,
     get_api_root_for_key,
@@ -38,6 +40,7 @@ from core.config import (
     is_v30_preview_model,
     normalize_video_size,
     uses_infistar,
+    uses_lxmone,
     width_height_to_aspect_ratio,
 )
 from utils.image_normalizer import normalize_reference_path
@@ -431,7 +434,8 @@ class AgnesVideoAPI:
     # ── 任务与 Key 绑定（v7.3）──────────────────────────────────────
 
     def _remember_task_key(self, video_id: str, key: str,
-                           base_url: str = "", poll_style: str = "") -> None:
+                           base_url: str = "", poll_style: str = "",
+                           provider_id: str = "") -> None:
         """记录提交该任务所用的 Key / Base URL / 端点风格（供轮询复用）。
 
         v8.5：**必须连 base_url 一起记**。此前轮询时用「按 Key 反查供应商」推导
@@ -447,7 +451,10 @@ class AgnesVideoAPI:
                 self._task_bases.pop(oldest, None)
         self._task_keys[video_id] = key
         if base_url:
-            self._task_bases[video_id] = {"base_url": base_url, "poll_style": poll_style}
+            entry = {"base_url": base_url, "poll_style": poll_style}
+            if provider_id:
+                entry["provider_id"] = provider_id
+            self._task_bases[video_id] = entry
         # v7.8：同步落盘指纹（进程重启 / resume 后仍可找回这把 Key）
         if self.on_task_key_bound is not None:
             try:
@@ -888,6 +895,10 @@ class AgnesVideoAPI:
         bound = self._task_bases.get(video_id, {}) if pinned_key == self.key_for_task(video_id) else {}
         infistar_base = getattr(ring, "infistar_base_url", "")
         task_base = bound.get("base_url") or infistar_base
+        is_lxmone_task = (
+            bound.get("provider_id") == PROVIDER_LXMONE
+            or getattr(ring, "provider_id", "") == PROVIDER_LXMONE
+        )
         if task_base:
             logger.info(
                 f"[AgnesVideo] Video {video_id[:16]}... 轮询 Base URL: {task_base}"
@@ -948,15 +959,27 @@ class AgnesVideoAPI:
                     # 全局限速：每次轮询都消耗一个令牌（2.3 异步原生，停止可打断）
                     await get_rate_limiter().acquire_async(self.shutdown_event)
                     # M2: 用 wait_for 包裹以支持取消
-                    resp = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            requests.get,
-                            style_url,
-                            headers=self._auth_headers(poll_key),
-                            timeout=15,
-                        ),
-                        timeout=30,
-                    )
+                    if is_lxmone_task:
+                        resp = await asyncio.wait_for(
+                            asyncio.to_thread(
+                                safe_http_request,
+                                "GET",
+                                style_url,
+                                headers=self._auth_headers(poll_key),
+                                timeout=15,
+                            ),
+                            timeout=30,
+                        )
+                    else:
+                        resp = await asyncio.wait_for(
+                            asyncio.to_thread(
+                                requests.get,
+                                style_url,
+                                headers=self._auth_headers(poll_key),
+                                timeout=15,
+                            ),
+                            timeout=30,
+                        )
                     poll_url = style_url
                     curl_cmd = _curl_for(style_url)
                     if resp.status_code == 429:
@@ -1556,6 +1579,20 @@ class AgnesVideoAPI:
                 resolution=resolution,
                 **kwargs,
             )
+        if uses_lxmone("video"):
+            return await self._submit_lxmone_video(
+                prompt=prompt,
+                reference_image_paths=reference_image_paths,
+                duration=duration,
+                width=width,
+                height=height,
+                seed=seed,
+                first_frame=first_frame,
+                last_frame=last_frame,
+                reference_audio_urls=reference_audio_urls,
+                resolution=resolution,
+                **kwargs,
+            )
         # 2.5 系列为标准协议（v6.2）：mode / seconds / size / aspect_ratio。
         # v2.0 渠道已于 2026-10-14 下线（docs/dev/agnes_video_upstream_behavior.md §4.0.2），
         # 不再保留 width/height/num_frames 旧协议分支，统一走 2.5 提交路径。
@@ -1683,8 +1720,150 @@ class AgnesVideoAPI:
         logger.info(f"[InfistarVideo] Video submitted: {video_id[:20]}...")
         return video_id
 
+    async def _submit_lxmone_video(
+        self,
+        prompt: str,
+        reference_image_paths: List[str],
+        duration: Optional[int] = None,
+        width: int = 1280,
+        height: int = 720,
+        seed: Optional[int] = None,
+        first_frame: Optional[str] = None,
+        last_frame: Optional[str] = None,
+        reference_audio_urls: Optional[List[str]] = None,
+        resolution: Optional[str] = None,
+        **kwargs,
+    ) -> str:
+        """Submit a billable video task to ``lxmone.xyz`` with single-attempt POST.
+
+        Uses the OpenAI-compatible ``/v1/videos`` payload shape, enforces a
+        single-attempt POST (no blind auto-retry on 5xx/429/timeout), and uses
+        :func:`safe_http_request` so ``.netrc`` is disabled and ``Authorization``
+        is stripped on cross-origin 302 redirects.
+        """
+        requested = (resolution or kwargs.get("video_size") or "").strip()
+        if requested:
+            requested = " ".join(requested.split())[:32]
+            requested = {"720P": "720p", "1080P": "1080p"}.get(requested, requested)
+        resolved = requested or (
+            "1080p" if min(width or 0, height or 0) >= 1080 else "720p"
+        )
+        payload: dict = {
+            "model": self.model,
+            "prompt": prompt,
+            "duration": max(1, int(duration or 5)),
+            "resolution": resolved,
+            "ratio": self._width_height_to_aspect_ratio(width, height),
+        }
+        if seed is not None:
+            payload["metadata"] = {"seed": int(seed)}
+
+        refs = [
+            await self._infistar_media_ref(p)
+            for p in (reference_image_paths or []) if p
+        ]
+        first = await self._infistar_media_ref(first_frame) if first_frame else ""
+        last = await self._infistar_media_ref(last_frame) if last_frame else ""
+
+        if first:
+            payload["image"] = first
+            if last:
+                payload["last_frame"] = last
+            mode_desc = "keyframe"
+        elif refs:
+            payload["content"] = [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": url},
+                    "role": "reference_image",
+                }
+                for url in refs[:4]
+            ] + [{"type": "text", "text": prompt}]
+            mode_desc = "reference"
+        else:
+            mode_desc = "text"
+
+        audios = [
+            u.strip() for u in (reference_audio_urls or [])
+            if isinstance(u, str) and u.strip().startswith(("http://", "https://"))
+        ][:3]
+        if audios:
+            payload["reference_audios"] = audios
+
+        logger.info(
+            "[LxmoneVideo] Submitting %s (single-attempt, prompt %d chars)...",
+            mode_desc, len(prompt),
+        )
+        video_id = await self._submit_lxmone_once(payload, f"lxmone-{mode_desc}")
+        logger.info("[LxmoneVideo] Video submitted: %s...", video_id[:20])
+        return video_id
+
+    async def _submit_lxmone_once(self, payload: dict, mode_desc: str) -> str:
+        """Single-attempt billable POST to ``lxmone`` ``/videos`` (no blind retry)."""
+        if self.shutdown_event and self.shutdown_event.is_set():
+            raise VideoTaskCancelled("Video generation cancelled by user")
+
+        ring = get_key_ring()
+        await get_video_submit_limiter().acquire_async(self.shutdown_event)
+        key = ring.next()
+        base = request_base_url(ring, key)
+        url = f"{base}/videos"
+        try:
+            resp = await asyncio.wait_for(
+                asyncio.to_thread(
+                    safe_http_request,
+                    "POST",
+                    url,
+                    headers=self._auth_headers(key),
+                    json=payload,
+                    timeout=(15, 60),
+                ),
+                timeout=90,
+            )
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError,
+                asyncio.TimeoutError) as e:
+            collect_error_from_exception(
+                "video", "submit_video",
+                exc=e, prompt=payload.get("prompt", ""),
+                retry_count=0,
+                extra={"mode": mode_desc},
+            )
+            raise
+
+        if resp.status_code == 200:
+            result = resp.json()
+            video_id = result.get("video_id") or result.get("task_id") or result.get("id")
+            if video_id:
+                self._remember_task_key(
+                    video_id, key,
+                    base_url=base,
+                    poll_style=POLL_STYLE_REST,
+                    provider_id=PROVIDER_LXMONE,
+                )
+                return video_id
+
+        error_text = (resp.text or "")[:500]
+        logger.error(
+            "[LxmoneVideo] Single-attempt submit failed (%s): HTTP %s",
+            mode_desc, resp.status_code,
+        )
+        collect_error(
+            "video", "submit_video",
+            prompt=payload.get("prompt", ""),
+            error_type=f"HTTP{resp.status_code}",
+            error_message=f"HTTP {resp.status_code}: {error_text}",
+            status_code=resp.status_code,
+            response_body=resp.text,
+            retry_count=0,
+            extra={"mode": mode_desc},
+        )
+        raise RuntimeError(
+            f"lxmone video submit failed (HTTP {resp.status_code}): {error_text}"
+        )
+
     async def _fetch_infistar_content(
         self, video_id: str, key: Optional[str] = None, base_url: str = "",
+        *, safe_redirects: bool = False,
     ) -> bytes:
         """成品文件下载端点（``GET /videos/{id}/content``）。
 
@@ -1697,18 +1876,27 @@ class AgnesVideoAPI:
             ring = get_key_ring()
             base = ring.infistar_base_url
             if not base:
-                raise RuntimeError("Infistar content download requires an Infistar gateway")
+                raise RuntimeError("Compat content download requires a configured gateway")
             key = ring.next()
         url = f"{base}/videos/{video_id}/content"
-        resp = await asyncio.to_thread(
-            requests.get,
-            url,
-            headers=self._auth_headers(key),
-            timeout=(15, 300),
-        )
+        if safe_redirects:
+            resp = await asyncio.to_thread(
+                safe_http_request,
+                "GET",
+                url,
+                headers=self._auth_headers(key),
+                timeout=(15, 300),
+            )
+        else:
+            resp = await asyncio.to_thread(
+                requests.get,
+                url,
+                headers=self._auth_headers(key),
+                timeout=(15, 300),
+            )
         if resp.status_code != 200:
             raise RuntimeError(
-                f"Infistar content download failed (HTTP {resp.status_code}): "
+                f"Video content download failed (HTTP {resp.status_code}): "
                 f"{(resp.text or '')[:200]}"
             )
         return resp.content
@@ -2013,12 +2201,17 @@ class AgnesVideoAPI:
         )
 
         video_url = self._extract_video_url(final)
-        if not video_url and uses_infistar("video"):
+        bound_info = self._task_bases.get(video_id) or {}
+        is_lxmone_video = (
+            bound_info.get("provider_id") == PROVIDER_LXMONE or uses_lxmone("video")
+        )
+        if not video_url and (uses_infistar("video") or is_lxmone_video):
             # 付费档部分线路只给需鉴权的 content 端点，直接取回字节
-            logger.info("[InfistarVideo] No direct URL, downloading /videos/{id}/content")
-            bound_base = (self._task_bases.get(video_id) or {}).get("base_url", "")
+            logger.info("[CompatVideo] No direct URL, downloading /videos/{id}/content")
+            bound_base = bound_info.get("base_url", "")
             data = await self._fetch_infistar_content(
                 video_id, pinned_key, base_url=bound_base,
+                safe_redirects=is_lxmone_video,
             )
             return VideoOutput(fmt="bytes", ext="mp4", data=data,
                                perf_params=final.get("perf_params") or {},

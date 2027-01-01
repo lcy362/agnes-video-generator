@@ -144,12 +144,13 @@ def key_fingerprint(key: str) -> str:
 
 
 class KeyRing:
-    def __init__(self, keys: list, *, infistar_base_url: str = ""):
+    def __init__(self, keys: list, *, infistar_base_url: str = "", provider_id: str = ""):
         if not keys:
             raise ValueError("KeyRing requires at least one key")
         self._keys = list(keys)
-        # Infistar 单 Key 与网关来自同一份配置；Agnes 仍按每把 Key 的域名路由。
+        # Third-party single-key gateway (Infistar / lxmone); Agnes routes per key domain.
         self.infistar_base_url = infistar_base_url
+        self.provider_id = provider_id or ("infistar" if infistar_base_url else "agnes")
         self._count = itertools.count()
         self._lock = threading.Lock()
         # rotate() 钉住的下一个 Key 索引：rotate 后紧接的 next() 必须返回该 Key
@@ -284,9 +285,12 @@ def get_key_ring() -> KeyRing:
 
 def reset_key_ring() -> None:
     """Key 变更后重建 KeyRing（配合 set_api_keys / delete_api_key）。"""
-    global _instance
+    global _instance, _lxmone_instance, _lxmone_key
     with _lock:
         _instance = None
+    with _lxmone_lock:
+        _lxmone_instance = None
+        _lxmone_key = ""
 
 
 def _reset_and_reload() -> KeyRing:
@@ -295,10 +299,14 @@ def _reset_and_reload() -> KeyRing:
     return get_key_ring()
 
 
-# ── v8.4：通道感知的 KeyRing（Agnes 免费档 / Infistar 付费档）────────────
+# ── v8.4：通道感知的 KeyRing（Agnes 免费档 / Infistar / lxmone）────────────
 _infistar_instance: KeyRing | None = None
 _infistar_key: str = ""
 _infistar_lock = threading.Lock()
+
+_lxmone_instance: KeyRing | None = None
+_lxmone_key: str = ""
+_lxmone_lock = threading.Lock()
 
 
 def request_base_url(ring: KeyRing, key: str) -> str:
@@ -308,7 +316,7 @@ def request_base_url(ring: KeyRing, key: str) -> str:
 
 def _get_infistar_ring() -> KeyRing:
     """同时绑定 Key 与网关；修改配置后不影响持有旧池的在途请求。"""
-    from core.config import get_infistar_settings
+    from core.config import PROVIDER_INFISTAR, get_infistar_settings
 
     settings = get_infistar_settings()
     key = (settings.api_key or "").strip()
@@ -319,34 +327,62 @@ def _get_infistar_ring() -> KeyRing:
     with _infistar_lock:
         if (_infistar_instance is None or _infistar_key != key
                 or _infistar_instance.infistar_base_url != base):
-            _infistar_instance = KeyRing([key], infistar_base_url=base)
+            _infistar_instance = KeyRing(
+                [key], infistar_base_url=base, provider_id=PROVIDER_INFISTAR,
+            )
             _infistar_key = key
         return _infistar_instance
+
+
+def _get_lxmone_ring() -> KeyRing:
+    """Single-key ring bound to the configured ``lxmone`` gateway."""
+    from core.config import PROVIDER_LXMONE, get_lxmone_settings
+
+    settings = get_lxmone_settings()
+    key = (settings.api_key or "").strip()
+    if not key:
+        raise RuntimeError("lxmone provider requires an API key")
+    base = settings.base_url.strip().rstrip("/")
+    global _lxmone_instance, _lxmone_key
+    with _lxmone_lock:
+        if (_lxmone_instance is None or _lxmone_key != key
+                or _lxmone_instance.infistar_base_url != base):
+            _lxmone_instance = KeyRing(
+                [key], infistar_base_url=base, provider_id=PROVIDER_LXMONE,
+            )
+            _lxmone_key = key
+        return _lxmone_instance
 
 
 def get_kind_key_ring(kind: str) -> KeyRing:
     """返回某一类型（text / image / video）应使用的 KeyRing（v8.5）。
 
-    三类各自独立选供应商：走 infistar 的那一类用该供应商自己的单 Key Ring，
+    三类各自独立选供应商：走 infistar / lxmone 的那一类用该供应商自己的单 Key Ring，
     其余仍走 Agnes 多 Key 池。**不能**再按「全局是否有付费」一刀切——
-    否则「只有视频付费」时，文本也会拿 infistar 的 Key 去打 Agnes 端点。
+    否则「只有视频付费」时，文本也会拿第三方 Key 去打 Agnes 端点。
     """
-    from core.config import uses_infistar
+    from core.config import uses_infistar, uses_lxmone
 
-    return _get_infistar_ring() if uses_infistar(kind) else get_key_ring()
+    if uses_infistar(kind):
+        return _get_infistar_ring()
+    if uses_lxmone(kind):
+        return _get_lxmone_ring()
+    return get_key_ring()
 
 
 def get_lane_key_ring() -> KeyRing:
-    """兼容旧接口：任一类走 infistar 时返回其 Ring（新代码请用 get_kind_key_ring）。
+    """兼容旧接口：任一类走第三方内置供应商时返回其 Ring（新代码请用 get_kind_key_ring）。
 
     - ``agnes``：既有全局 KeyRing（多 Key 轮换，行为不变）；
-    - ``infistar``：单 Key Ring（该通道自己的 Key），**不读取 Agnes Key 池**——
-      否则会用 Agnes 的 Key 打 Infistar 网关，必然 401；同时保证没有 Agnes Key
-      的用户也能只用付费档。
+    - ``infistar`` / ``lxmone``：单 Key Ring（该通道自己的 Key），**不读取 Agnes Key 池**。
 
     Raises:
-        RuntimeError: 付费档已启用但没有配置 Key。
+        RuntimeError: 第三方供应商已启用但没有配置 Key。
     """
-    from core.config import is_infistar_lane
+    from core.config import any_lxmone_selected, is_infistar_lane
 
-    return _get_infistar_ring() if is_infistar_lane() else get_key_ring()
+    if is_infistar_lane():
+        return _get_infistar_ring()
+    if any_lxmone_selected():
+        return _get_lxmone_ring()
+    return get_key_ring()

@@ -270,14 +270,14 @@ def _lane_ring(kind: str = "text"):
     """按类型返回 KeyRing（v8.5）。
 
     - agnes 类：走本模块的 ``get_key_ring``（既有行为、可被测试打桩）；
-    - infistar 类：走 key_manager 的该类型 KeyRing，不读取 Agnes Key 池。
+    - infistar / lxmone 类：走 key_manager 的该类型 KeyRing，不读取 Agnes Key 池。
 
     Args:
         kind: ``text`` / ``image`` / ``video``。缺省 text（历史调用点都是文本）。
     """
-    from core.config import uses_infistar
+    from core.config import uses_infistar, uses_lxmone
 
-    if uses_infistar(kind):
+    if uses_infistar(kind) or uses_lxmone(kind):
         from core.api.key_manager import get_kind_key_ring
 
         return get_kind_key_ring(kind)

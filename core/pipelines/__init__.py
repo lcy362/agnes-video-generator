@@ -39,9 +39,9 @@ def _lane_ring(kind: str = "video"):
     Args:
         kind: 缺省 ``video``——本函数只服务于「视频任务按指纹找回 Key」。
     """
-    from core.config import uses_infistar
+    from core.config import uses_infistar, uses_lxmone
 
-    if uses_infistar(kind):
+    if uses_infistar(kind) or uses_lxmone(kind):
         from core.api.key_manager import get_kind_key_ring
 
         return get_kind_key_ring(kind)

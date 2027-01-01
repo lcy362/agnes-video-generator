@@ -60,25 +60,37 @@ def fetch_available_models(api_key: str) -> dict:
         接口失败（网络/鉴权/非 200）时返回硬编码兜底列表。
     """
     # v8.5：三类可能各自走不同供应商，逐类合并候选列表——
-    # 走 agnes 的类给 agnes 目录，走 infistar 的类给 Infistar 精选目录。
-    from core.config import MODEL_KINDS, uses_infistar
+    # 走 agnes 的类给 agnes 目录，走 infistar / lxmone 的类给各自预设目录。
+    from core.config import MODEL_KINDS, uses_infistar, uses_lxmone
 
-    if any(uses_infistar(k) for k in MODEL_KINDS):
-        from core.config import INFISTAR_MODEL_PRESETS, get_infistar_settings
+    if any(uses_infistar(k) or uses_lxmone(k) for k in MODEL_KINDS):
+        from core.config import (
+            INFISTAR_MODEL_PRESETS,
+            LXMONE_MODEL_PRESETS,
+            get_infistar_settings,
+            get_lxmone_settings,
+        )
 
-        configured = get_infistar_settings().models or {}
+        infistar_configured = get_infistar_settings().models or {}
+        lxmone_configured = get_lxmone_settings().models or {}
         agnes_grouped = None
         grouped: dict = {}
         for kind in MODEL_KINDS:
             if uses_infistar(kind):
                 items = list(INFISTAR_MODEL_PRESETS.get(kind, []))
-                current = (configured.get(kind) or "").strip()
+                current = (infistar_configured.get(kind) or "").strip()
+                if current and current not in items:
+                    items.insert(0, current)
+                grouped[kind] = items
+            elif uses_lxmone(kind):
+                items = list(LXMONE_MODEL_PRESETS.get(kind, []))
+                current = (lxmone_configured.get(kind) or "").strip()
                 if current and current not in items:
                     items.insert(0, current)
                 grouped[kind] = items
             else:
                 if agnes_grouped is None:
-                    # 混合模式的兼容入参可能是 Infistar Key，不能用于查 Agnes 目录。
+                    # 混合模式的兼容入参可能是第三方 Key，不能用于查 Agnes 目录。
                     agnes_grouped = _fetch_agnes_models(next(iter(get_api_keys()), ""))
                 grouped[kind] = agnes_grouped.get(kind) or list(_FALLBACK[kind])
         return grouped
