@@ -198,7 +198,7 @@ for para, res in zip(pending, results):
 
 对照过程中出现的另一种改法是"把 `Semaphore(3)` 降为 2"，理由为"模型响应变长后与限速桶叠加更易触发读超时"。本项目**不采用**，原因：
 
-1. 共享限速桶配额随 Key 数线性缩放（见 `AGENTS.md` §6.2），多 Key 用户降并发是纯损失；
+1. 共享限速桶配额随 Key 数线性缩放（见 `docs/dev/ai/reference/shared-knowledge.md` 的“错误处理与全局限速”），多 Key 用户降并发是纯损失；
 2. Phase 1 已把成功窗口从 120s 扩到 300s，直接针对同一根因；
 3. 若实测仍显示并发导致超时，正确做法是把并发数做成配置项（`AGNES_SCENE_PROMPT_CONCURRENCY`，默认 3），而不是为所有用户硬编码降级。
 

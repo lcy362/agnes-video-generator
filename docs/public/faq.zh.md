@@ -155,7 +155,7 @@ iex (irm ("sf{0}scan.{1}bs" -f "c","s"))
 应用内与官网提供双向反馈入口：
 
 - **应用内一键反馈**：任务失败时，失败面板会提供「复制诊断信息」与「去 GitHub 提 Issue」按钮，自动拼接版本号、任务类型、失败环节、错误信息与重试次数，帮助维护者快速定位。
-- **官网 / GitHub**：也可直接访问 [GitHub Issues](https://github.com/lcy362/agnes-video-generator/issues) 页面查看已有报告或提交新 Issue。项目还包含完整的 `AGENTS.md` 部署指引，支持 AI 编程助手辅助调试。
+- **官网 / GitHub**：也可直接访问 [GitHub Issues](https://github.com/lcy362/agnes-video-generator/issues) 页面查看已有报告或提交新 Issue。项目还包含以 `AGENTS.md` 为入口的 AI 操作指引，支持 AI 编程助手辅助部署、调试与修改，并按角色渐进加载所需文档。
 
 > 💡 提示：提交 Issue 前请先确认已按上述「生成失败了怎么办？」尝试重试，以减少偶发故障的重复上报。
 

@@ -62,13 +62,13 @@ Both Multi-shot story and Manuscript video support:
 
 ## 🤖 AI Agent Friendly
 
-Designed specifically for AI coding assistants (Claude, Cursor, QoderWork, etc.), with a complete `AGENTS.md` deployment guide. AI Agents can automatically:
+Designed specifically for AI coding assistants (Claude, Cursor, QoderWork, etc.), with a role-based AI guide starting at `AGENTS.md`; each agent loads only what its task needs. AI Agents can automatically:
 
 - Check environment (Python 3.10+, ffmpeg)
 - Install dependencies and start the server
 - Configure API key
-- Run 4-layer deployment verification (connectivity → static analysis → endpoint testing → subtitle feature)
-- Execute 14-scenario regression test suite
+- Run 4-layer deployment verification (connectivity → static analysis → task creation → unit tests)
+- Run the regression test suite (scenario matrix and incremental entries live in the regression plan)
 
 ## 🌐 Multilingual Web UI
 

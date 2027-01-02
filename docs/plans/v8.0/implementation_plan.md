@@ -41,7 +41,7 @@
 
 `docs/plans/v8.0/*`、`docs/public/api.md` / `api.zh.md`、`docs/public/usage.md` / `usage.zh.md`、
 `docs/public/faq.md` / `faq.zh.md`、`docs/dev/agnes_video_upstream_behavior.md`（§9.5）、
-`docs/dev/regression_test_plan.md`、`AGENTS.md`。
+`docs/dev/regression_test_plan.md`、`docs/dev/ai/reference/feature-index.md`。
 
 ## 三、验证命令
 

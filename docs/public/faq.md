@@ -205,6 +205,6 @@ The app has **no login**. Anyone who can reach the port can change settings, use
 Feedback is available both in-app and on the official site:
 
 - **In-app one-click reporting**: when a task fails, the failure panel offers **Copy Diagnostic Info** and **Open a GitHub Issue** buttons, automatically attaching the app version, task type, failed step, error message, and retry count to help maintainers pinpoint the problem.
-- **Official site / GitHub**: you can also visit the [GitHub Issues](https://github.com/lcy362/agnes-video-generator/issues) page to check existing reports or open a new one. The project also includes a comprehensive `AGENTS.md` for AI-agent-assisted debugging.
+- **Official site / GitHub**: you can also visit the [GitHub Issues](https://github.com/lcy362/agnes-video-generator/issues) page to check existing reports or open a new one. For AI-agent-assisted deployment, debugging and changes, the repository's AI guide starts at `AGENTS.md` and loads role-specific docs on demand.
 
 > 💡 Tip: before submitting an issue, try retrying as described in "What should I do when generation fails?" to reduce duplicate reports of transient failures.

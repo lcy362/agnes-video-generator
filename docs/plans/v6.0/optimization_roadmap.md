@@ -460,7 +460,7 @@
 ## 实施约定
 
 1. **批次顺序**：0 → 1 → 2 → 3；批内 🔴 优先。批次 0 各条目互相独立，可随时单独执行；**1.6（测试）与批次 0 并行**，每修一项同步补一个回归测试。
-2. **每项完成后**：按 `AGENTS.md` 自验（`py_compile` → 端点冒烟 → 涉流水线跑 `./scripts/run_mock_regression.sh` → 涉前端跑 `i18n_check` + `npm run build`），并更新本文状态列与「实施记录」。
+2. **每项完成后**：按 [自验与验证](../../dev/ai/reference/verification.md) 自验（`py_compile` → 端点冒烟 → 涉流水线跑 `./scripts/run_mock_regression.sh` → 涉前端跑 `i18n_check` + `npm run build`），并更新本文状态列与「实施记录」。
 3. **回归联动**：凡改变任务状态机/产物结构的条目（1.1/1.2/2.1/2.2），同步更新 `docs/dev/regression_test_plan.md`。
 4. **新增待调研点**：价值存疑的新点子仍按 `docs/plans/optimization-research/README.md` 流转规则存档，评定后转入本文编批次。
 

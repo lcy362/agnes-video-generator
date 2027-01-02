@@ -206,7 +206,7 @@
 
 1. **i18n**：所有新增用户可见文案入 `translations.ts` 的 `zh` + `en` 区块（缺一不可，其余 20 语言回退 zh），`scripts/i18n_check.py` 通过 + `npm run build` 成功。
 2. **隐私**：无任何数据主动上传；诊断信息仅在用户本地拼接，由用户自行复制/提交。
-3. **日志前缀**：诊断端点相关后端日志使用 `[Diagnostics]` 前缀，完成后同步登记 `AGENTS.md` §6.1。
+3. **日志前缀**：诊断端点相关后端日志使用 `[Diagnostics]` 前缀，完成后同步登记 `docs/dev/ai/reference/shared-knowledge.md` 的“日志前缀”。
 4. **向后兼容**：`/api/config` 新增字段不破坏现有前端；旧任务状态文件可正常加载。
 5. **Commit 规范**：英文 Conventional Commits（项目铁律）。
 

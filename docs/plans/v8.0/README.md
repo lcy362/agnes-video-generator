@@ -1,7 +1,7 @@
 # v8.0 版本计划（大版本 · 规划中）
 
 > **文档定位**：v8.0 的**计划索引 / 占位记录**。仅登记已确定的两个方向，尚未做需求分析、PRD 与排期；
-> 具体范围、验收标准、阶段划分在开工前按 `AGENTS.md`「新增功能」工作流补齐。
+> 具体范围、验收标准、阶段划分在开工前按 [开发角色文档](../../dev/ai/roles/development.md) 的“新增功能”流程补齐。
 >
 > **当前版本**：v7.2.5（`core/config.py` 的 `APP_VERSION`）
 > **版本代号说明**：`8.0` 是下一个大版本的**计划代号**，不是已发版本号；`APP_VERSION` 与 tag 的修改只能由用户
@@ -43,11 +43,11 @@
 
 ## 三、后续流转
 
-1. 需求明确后按 `AGENTS.md`「新增功能：…」工作流：需求分析 → `docs/plans/v8.0/<主题>_PRD.md` →
+1. 需求明确后按 [开发角色文档](../../dev/ai/roles/development.md) 的“新增功能”流程：需求分析 → `docs/plans/v8.0/<主题>_PRD.md` →
    `system_design.md` → `implementation_plan.md`（含分阶段状态跟踪）。
 2. 开工后把本文件「状态」更新为 🟡 进行中；每个方向完成标记 🟢，并在「变更记录」追加一行。
 3. 实施时同步：`docs/dev/regression_test_plan.md`（回归条目）、`docs/public/api.md` / `docs/public/usage.md`
-   （仅当用户可见行为变化）、`AGENTS.md` 配套文档索引。
+   （仅当用户可见行为变化）、`docs/dev/ai/reference/feature-index.md`（功能索引）。
 4. 发版按 `docs/dev/release_process.md`，由用户明确版本类型 / 版本号后执行（大版本 `8.0.0`）。
 
 ## 四、变更记录

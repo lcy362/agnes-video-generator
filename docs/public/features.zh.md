@@ -62,13 +62,13 @@
 
 ## 🤖 对 AI Agent 友好
 
-专为 AI 编程助手（Claude、Cursor、QoderWork 等）设计，附带完整的 `AGENTS.md` 部署指引。AI Agent 可自动完成：
+专为 AI 编程助手（Claude、Cursor、QoderWork 等）设计，附带以 `AGENTS.md` 为入口的分角色 AI 操作指引；Agent 按任务只加载所需文档。AI Agent 可自动完成：
 
 - 环境检查（Python 3.10+、ffmpeg）
 - 依赖安装和服务启动
 - API Key 配置
-- 四层部署验证（连通性 → 静态分析 → 端点测试 → 字幕功能）
-- 10 场景大版本回归测试
+- 四层部署验证（连通性 → 静态分析 → 任务创建 → 单测）
+- 大版本回归测试（场景矩阵与增量条目见回归计划）
 
 ## 🌐 多语言 Web UI
 

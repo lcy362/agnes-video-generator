@@ -56,7 +56,7 @@ gh issue list --repo lcy362/agnes-video-generator --state open \
 
 ### 4. 处理（二选一 / 或按情况组合）
 
-* **优化代码**：确定为应用 Bug 时，按 `AGENTS.md` 的 `BugFix 工作流` 修复（定位 → 修复 → 自验 → 汇报），并更新回归测试。
+* **优化代码**：确定为应用 Bug 时，按 [bugfix.md](ai/roles/bugfix.md)（Bug 修复角色）的流程修复（定位 → 复现 → 修复 → 自验 → 汇报），并更新回归测试。
 
 * **回复用户**：外部故障 / 使用问题 / 已修复时，在 Issue 下回复结论与建议。
 

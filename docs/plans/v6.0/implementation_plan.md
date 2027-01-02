@@ -4,7 +4,7 @@
 > 状态跟踪约定，以及「单测走 GitHub Action 异步执行、不在本地阻塞开发」的工作流。
 >
 > **关联文档**：`docs/plans/v6.0/manual_mode_PRD.md`（方案权威）· `docs/dev/regression_test_plan.md`（回归）·
-> `docs/dev/test_coverage_and_ci.md`（测试/CI）· `AGENTS.md`（验证清单）
+> `docs/dev/test_coverage_and_ci.md`（测试/CI）· `docs/dev/ai/reference/verification.md`（验证清单）
 >
 > **版本**：v0.1（2026-08）
 > **状态**：🟡 规划中（未开工）

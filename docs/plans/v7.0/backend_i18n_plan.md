@@ -5,13 +5,13 @@
 > 触发：GitHub issue #64 —— 英文 UI 用户在 `video_gen` 失败时收到一段硬编码中文的
 > 「网络诊断」提示，看不懂又误以为是服务侧故障。
 > 关联：`docs/dev/issue_handling_process.md` §4.1（回复语言判定）、
-> `AGENTS.md` §九「多语言（i18n）规范」（铁律：禁止硬编码中文）。
+> [i18n 规范](../../dev/ai/reference/i18n.md)（原 `AGENTS.md` §九；铁律：禁止硬编码中文）。
 
 ---
 
 ## 一、问题定位
 
-`AGENTS.md` 的 i18n 铁律只约束了**前端**文案（`frontend/src/i18n/langs/*.json`），
+当时的 `AGENTS.md` i18n 铁律只约束了**前端**文案（`frontend/src/i18n/langs/*.json`），
 后端 Python 里生成的用户可见消息一直是硬编码中文。这些消息通过三条路径到达用户：
 
 | 路径 | 载体 | 典型来源 |

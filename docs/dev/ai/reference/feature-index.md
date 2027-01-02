@@ -1,0 +1,53 @@
+# 功能与版本索引（按需查）
+
+> 从原 `AGENTS.md` 头部“配套文档”迁移，**仅作定位索引**。不要整篇预读：按当前任务用关键词找到对应条目，再只读该文档的相关章节。
+> 角色入口：[AGENTS.md](../../../../AGENTS.md) · [角色总览](../README.md)。具体参数、开关与行为以代码和对应计划 / 开发文档为准。
+
+- 部署 / 使用：`docs/public/getting-started.md`（四种部署方式）、`docs/public/usage.md`、`docs/public/faq.md`
+- 手动模式（v6.0）：`docs/public/manual_mode_guide.md`（用户指南）+ `docs/plans/v6.0/manual_mode_PRD.md`（方案）+ `docs/plans/v6.0/implementation_plan.md`（实施路线图，含分阶段状态）
+- 问题反馈（v6.1）：`docs/plans/v6.1/issue_feedback_PRD.md`（方案）+ `docs/plans/v6.1/implementation_plan.md`（实施路线图）；前端反馈区 `frontend/src/components/FeedbackPanel.vue` + `frontend/src/utils/feedback.ts`；诊断端点 `GET /api/tasks/{id}/diagnostics`
+- 架构 / 技术栈：`docs/public/architecture.md`
+- 前端视觉体系（改 UI 前必读）：`docs/dev/design_system.md`（token、`.panel/.btn/.field/.chip` 组件层、布局骨架、禁止项）
+- API 端点：`docs/public/api.md`
+- 流水线产物逻辑：`docs/dev/pipeline_products.md`（权威参考）
+- 大版本回归：`docs/dev/regression_test_plan.md`（含场景矩阵、命令、报告）
+- 测试覆盖 & CI：`docs/dev/test_coverage_and_ci.md`
+- SonarCloud 分析工作流：`docs/dev/sonarcloud_analysis_workflow.md`（提交代码 → Sonar 分析的完整链路、触发条件、配置项、故障排查）
+- **上游接口实测行为**：`docs/dev/agnes_video_upstream_behavior.md`（apihub 视频接口的端点可用性、任务 id 语义、失败以 HTTP 200 返回、队列饱和与 15 分钟推理硬闸、分辨率吸附与 2.5-flash 竖屏画面躺倒；改重试策略 / 错误透出 / 回归判定前必读）
+- 上游可靠性加固（v7.0）：`docs/plans/v7.0/upstream_error_handling_plan.md`（Issue #75 实测发现的 U1–U8 优化点 + 用户诉求对照，🟢 已实施；U7 多 Key 分池实测待补，见该文 §六实施记录与回归计划 §十一）
+  - 相关开关：`AGNES_VIDEO_BUSY_RETRY_ATTEMPTS`（视频忙轨重试次数上限，默认 15；单 Key 15×60s ≈ 旧 900s 窗口）、`AGNES_BUSY_RETRY_ATTEMPTS`（非视频忙轨＝图片/上传/Chat 重试次数上限，默认 None＝各 provider 默认：图片 15 / 上传 10 / Chat 20）、`AGNES_FIX_V25_PORTRAIT_ROTATION`（2.5 竖屏躺倒探测校正，默认关闭）、`AGNES_KEYFRAME_NATIVE`（简单视频首尾帧原生提交，默认 1；设为 0 回退 v6.2.1 的 reference 多图降级）
+  - v7.1 归拢：所有上游重试统一收敛到 `core/api/retry_policy.py` 的「忙轨 / 故障轨」两轨模型（判定 + 间隔计算唯一出处），见 [shared-knowledge.md](shared-knowledge.md) 的“错误处理与全局限速”
+  - v7.2：忙轨封顶由「总时长预算（秒）」改为「重试次数」，且**首跳 0s 贴着限流**（节奏交给令牌桶，不叠加人工等待）——旧的 `AGNES_VIDEO_QUEUE_RETRY_SECONDS` / `AGNES_BUSY_RETRY_SECONDS` 已更名并改语义（总时长 → 次数）
+- 轮询健壮性（v7.8）：`docs/plans/v7.8/polling_resilience_PRD.md`（实测：上游视频任务按账号/Key 隔离，换 Key 查询一律 404）；`BaseTaskState.video_key_hints` 存 `video_id → sha256(Key)[:16]` 指纹（**不落明文**），提交时经 `AgnesVideoAPI.on_task_key_bound` 落盘，resume 经 `key_hint_resolver` 反查；绑定丢失且首次 404 时 `AgnesVideoAPI._probe_owner_key()` 一次性探测归属 Key 并固定切换（全部 404 才保留 U9「入库延迟」语义）；`poll_progress_hook` 透传 `progress.video.polling {status} {t} {vid}`（前端 22 语言），日志节流由每 10 次改为每 5 次；三个钩子默认 `None`＝零回归；单测 `tests/test_poll_key_binding.py`
+- 查询端点双轨（v7.9）：`docs/dev/agnes_video_upstream_behavior.md` §9（实测 2026-11-07：国内站 `/agnesapi?video_id=` 对**任何**任务都 404，同一把 Key 打 `/v1/videos/{id}` 返回 200 + `metadata.url`；国际站反之仍用老端点）；`_poll_task` 先试老网关端点，命中「查不到」同轮改用 REST 端点并固定命中者（`poll_style`，换 Key 后重确认），`/v1/videos` 的 `400 code=task_not_exist` 按 U9 中间态处理，`wait_for_video` 增加 `metadata.url` 取值；单测 `tests/test_poll_endpoints.py`
+- 快速重试模式（v7.7）：`docs/plans/v7.7/fast_retry_PRD.md`（方案 + 契约 + 隔离性说明）；连续 2 次忙信号（503/队列满）后进度页出现开关，用户可开「每秒 x 次（0.1–2，内部换算为每分钟 6–120 次）、持续 y 分钟」快速连打，成功/到期/关闭即回常规忙轨；端点 `POST /api/tasks/{id}/fast-retry`；钩子注入点 `core/api/fast_retry.py` + `core/api/agnes_video.py`（`fast_retry_hook` 默认 None＝零回归）+ `core/pipelines/__init__.py::_PipelineFastRetryHook`；单测 `tests/test_fast_retry.py`；**付费档（Infistar / `agnes-video-2.5`）不提供快速重试**（`core/config.py::fast_retry_suppressed`）；开关 `AGNES_FAST_RETRY_PER_MINUTE`（默认 30）/ `AGNES_FAST_RETRY_MINUTES`（默认 3）
+- 外部素材模式（v7.6，即梦协作）：`docs/plans/v7.6/external_asset_mode_PRD.md`（方案）+ `docs/plans/v7.6/system_design.md`（增量设计，权威契约）；用户指南 `docs/public/manual_mode_guide.md` 第五节；工具注册表 `core/providers.py`（首期仅 `jimeng`，**不开放自定义工具**）；产物导入/探针端点 `POST /api/tasks/{id}/artifacts/import`（归一化 + 探针回显）、`GET /api/tasks/{id}/artifacts/probe`、`GET /api/providers`；合成三态 `concat_videos_keep_audio`（保原音轨）；回归见 `docs/dev/regression_test_plan.md` §十三 `X1`；单测 `tests/test_external_assets.py`；**试验中**标记与官网说明链接：注册项 `experimental` / `guide_path` / `faq_path`（路径不含语言前缀，前端 `frontend/src/utils/siteLinks.ts` 按 UI 语言拼接），气泡组件 `frontend/src/components/shared/ExperimentalBadge.vue`，官网页面 `/guides/jimeng-workflow` 与 `/faq/jimeng`
+- 下个大版本计划（v8.0）：`docs/plans/v8.0/README.md`（🟡 进行中：UI 重构 + 简单视频模式功能优化；方向二 P0+P1 已实施，见 `docs/plans/v8.0/simple_video_PRD.md` / `system_design.md` / `implementation_plan.md`，`8.0` 为计划代号非已发版本号）
+  - 简单视频一键预设：`core/config.py::SIMPLE_DEFAULT_PRESET`（免费 `agnes-video-2.5-flash` / 文生视频 / 5s / **16:9** / 720P），经 `GET /api/models` 的 `simple_default` 下发；默认任务类型 `simple` 并由前端 `localStorage('wb_task_type')` 记忆
+  - 官方接口能力：原生首尾帧 `first_frame`/`last_frame`、参考图 `images`（Flash ≤5 / 2.5 ≤8）、参考音频 `audios`（≤3，公开 URL）；参数表见 `docs/dev/agnes_video_upstream_behavior.md` §9.5
+  - 快速重试自动模式：`docs/plans/v8.0/fast_retry_auto_PRD.md`（设置页全局 `auto` + 频率 → 到条件自动连打；任务页「以后自动」= 一次性 or 永久；手动关闭只在本次生效 `auto_off`）；配置读写 `core/config.py::get_fast_retry_config/set_fast_retry_config`，端点 `GET /api/config.fast_retry` + `POST /api/config/fast-retry` + `POST /api/tasks/{id}/fast-retry?remember=true`；单测 `tests/test_fast_retry.py`，回归 `docs/dev/regression_test_plan.md` §十七 `FR*`
+- 多参考图（v8.1）：`docs/plans/v8.1/multi_reference_images_PRD.md`（🟢 已实施，§十三 为实施记录 + 偏差）
+  - 上限唯一出处 `core/config.py::get_max_ref_images(model, media)`（视频取能力表 / 图片取 `AGNES_IMAGE_MAX_REF_IMAGES`，默认 5），`GET /api/models` 下发 `image_capabilities`；API 层截断必打 warning
+  - 四类槽位合并唯一出处 `core/pipelines/ref_slots.py`（人物板 → 风格板 → 衔接静帧 → 本段内容图，去重 + 截断返回 `dropped`）；系统板落 `BaseTaskState.character_plate/style_plate`，逐段内容图落 `SceneTask.ref_images`
+  - 路径 R（默认）：每段 `images[]` 带系统板；路径 K（`link_shots`）：逐段先画首/尾帧（`SceneTask.first_frame_file/end_frame_file`），视频只提交 `first_frame`/`last_frame`；钩子 `MultiScenePipeline._get_scene_ref_images/_get_scene_keyframes`
+  - 逐场景补图：`POST /api/tasks/{id}/scene-refs`（**仅**暂停在 `references` 检查点时可用；409/422/额度）；稿件 `pause_for_scene_refs` 自动把 `references` 加进 `pause_points`
+  - 前端共享组件 `frontend/src/components/shared/RefImagesInput.vue`；上传单文件上限 `AGNES_UPLOAD_MAX_MB`（默认 10）；单测 `tests/test_ref_slots.py`，回归 `docs/dev/regression_test_plan.md` §十八 `MR*`
+- 重试开关首次引导（v8.5）：`docs/plans/v8.5/feature_tip_PRD.md`（进度页重试面板首次出现时两步气泡：快速重试 → 长任务模式；`localStorage['wb_tip_retry_modes_seen']` 跨任务只弹一次）
+  - 组件 `frontend/src/components/shared/FeatureTip.vue`（通用分步气泡，文案由父组件传入）+ `FastRetryPanel.vue` 接入；22 语言 `featureTip.*`；埋点 `feature_tip*`
+- What's New 模块（v8.7）：`docs/plans/v8.7/whats_new_PRD.md`（主页 / 进度页「更多资源」页脚的轻量入口 + 弹窗，展示本项目与官网重点更新，最多 5 条，不自动弹出）
+  - 内容源唯一入口 `frontend/src/whatsNew/items.ts`（每条自带 zh / en，其余语言回退 en→zh；`id` 用于已读判定，链接 `/` 开头按官网路径补语言前缀）；更新内容只需改该文件 + `cd frontend && npm run build`，不接后端、任务流、路由与 store，无需回归主流程
+  - 组件 `frontend/src/components/shared/WhatsNewEntry.vue`（挂在 `App.vue` 与 `ProgressPage.vue` 的「更多资源」页脚），逻辑 `frontend/src/whatsNew/content.ts` / `seen.ts`，已读标记 `localStorage['agnes.whatsnew.seen']`；单测 `frontend/src/whatsNew/whatsNew.test.ts`；22 语言 `whatsNew.*`
+- 快速重试自动接力（v8.4）：`docs/plans/v8.4/fast_retry_chain_PRD.md`（一轮到期后回常规节奏重试 X 分钟，满 X 分钟的下一个忙信号处自动再开一轮）
+  - 参数「两轮间隔 X」：任务级 `POST /api/tasks/{id}/fast-retry` 的 `interval_minutes` + 全局 `POST /api/config/fast-retry`；默认 5 分钟（1–60）
+  - 状态 `models/task.py::FastRetryConfig` 的 `interval_minutes` / `chain_pending` / `chain_started_at` / `rounds`；接力判定 `core/pipelines/__init__.py::_PipelineFastRetryHook._chain_due`；单测 `tests/test_fast_retry_chain.py`
+  - 单测 `tests/test_fast_retry_chain.py`，回归 `docs/dev/regression_test_plan.md` §二十一 `FC*`
+- 长任务模式（v8.3）：`docs/plans/v8.3/long_task_mode_PRD.md`（方案 + 错误分类表）+ `docs/plans/v8.3/system_design.md`（增量契约）
+  - 开关与超时配置在进度页「快速重试」面板同一区域（`frontend/src/components/FastRetryPanel.vue`），默认 60 分钟（5–480）
+  - 口径：**只延长忙轨预算**（累计忙轨等待时长，跨段累计），间隔与次数计算不变；故障轨 / 轮询 / 图片 / Chat 一律不动
+  - 状态 `models/task.py::LongTaskConfig`（`BaseTaskState.long_task`）；钩子 `core/api/long_task.py` + `core/pipelines/__init__.py::_PipelineLongTaskHook`（默认 `None` = 零回归）
+  - 错误分类唯一出处 `core/api/error_taxonomy.py::ERROR_RULES`（`retryable` + `reason` + `message_key`，未知一律按可重试处理）；不可重试错误抛 `core/api/agnes_video.py::UpstreamFatalError`
+  - 全局默认：设置页「长任务模式」区块（`core/config.py::get/set_long_task_config`，`POST /api/config/long-task`，`AGNES_LONG_TASK_ENABLED` / `AGNES_LONG_TASK_MINUTES`），新建视频任务在 `TaskManager.create()` 时应用一次；进度页只负责开启，关闭走设置页
+  - 端点 `POST /api/tasks/{id}/long-task`；单测 `tests/test_long_task.py`，回归 `docs/dev/regression_test_plan.md` §二十 `LT*`
+- 优化路线图：`docs/plans/v6.0/optimization_roadmap.md`（合并版，现行唯一路线图，计划 v6 版本线内完成；已取代并废弃 `docs/plans/v5.0/optimization_roadmap.md`）
+- 待调研存档：`docs/plans/optimization-research/README.md`
+- 发版规范：`docs/dev/release_process.md`（版本号规则 + 新增内容规范 + 发布流程）
